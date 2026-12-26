@@ -30,7 +30,7 @@ const attachment = {
 async function renderImages(blocks: AssistantMarkdownProps['blocks'], calls: MessageImagesOwnerProps[]) {
   const runtime = await SlotTestRuntime.create()
   onTestFinished(() => runtime.dispose())
-  const loadImage = vi.fn<AssistantMarkdownProps['loadImage']>(async () => 'blob:history')
+  const loadImage = vi.fn<NonNullable<AssistantMarkdownProps['loadImage']>>(async () => 'blob:history')
   runtime.slots.inject('conversation.chat.message.images', () => runtime.slots.register({ name: 'conversation.chat.message.images' }, (owner: MessageImagesOwnerProps) => {
     calls.push(owner)
     return (
@@ -70,9 +70,9 @@ describe('assistant image slot handoff', () => {
   })
 
   it('updates one message loader without changing its sibling or remounting either gallery', () => {
-    const firstLoader = vi.fn<AssistantMarkdownProps['loadImage']>(async () => 'blob:first')
-    const nextLoader = vi.fn<AssistantMarkdownProps['loadImage']>(async () => 'blob:next')
-    const siblingLoader = vi.fn<AssistantMarkdownProps['loadImage']>(async () => 'blob:sibling')
+    const firstLoader = vi.fn<NonNullable<AssistantMarkdownProps['loadImage']>>(async () => 'blob:first')
+    const nextLoader = vi.fn<NonNullable<AssistantMarkdownProps['loadImage']>>(async () => 'blob:next')
+    const siblingLoader = vi.fn<NonNullable<AssistantMarkdownProps['loadImage']>>(async () => 'blob:sibling')
     const firstRenderer = vi.fn((_key: string, _owner: object) => <span>first gallery</span>)
     const siblingRenderer = vi.fn((_key: string, _owner: object) => <span>sibling gallery</span>)
     const props = {
@@ -80,7 +80,7 @@ describe('assistant image slot handoff', () => {
       useDisclosure, useGroupAction: useSearchableHidden,
       usePresentation: useDetailedPresentation,
     } satisfies Omit<AssistantMarkdownProps, 'loadImage' | 'renderSlot'>
-    const content = (loadImage: AssistantMarkdownProps['loadImage']) => (
+    const content = (loadImage: NonNullable<AssistantMarkdownProps['loadImage']>) => (
       <>
         <AssistantMarkdown {...props} loadImage={loadImage} renderSlot={firstRenderer} />
         <AssistantMarkdown {...props} loadImage={siblingLoader} renderSlot={siblingRenderer} />

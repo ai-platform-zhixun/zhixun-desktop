@@ -2,6 +2,20 @@
 
 English | [中文](portrait-chat.zh.md)
 
+## Workbench demo scope · 1.0.1-portraits.5 · 4854d9a
+
+2026-12-26 · Plugin main 7bf1033, packaged source 4854d9a. Windows RC2 passed a mid-reply switch from organization to employee, stop and clear, insights without generation requests, return to main chat, Word home in both themes and P05 package exclusion. Replaced the default preview, retained the old executable and preserved user data. Legacy catalog IDs and preview hashes differ. Web and Linux remain untested. SHA256 `6ee0cd3fb9d4eff51ec77467aa5ca523add50e9966249b441156f02c5013d69a`.
+
+Windows RC2 integrated preview uses a local demo with separate history per subject. No model switch, inference or usage. Unreleased.
+
+Open insights for an organization or employee and select a preset. In the organization overview ask “统计人员状态” to check headcount, attendance rate, incremental text and expandable local basis. The composer says “本地演示”. Stop prevents further text and a new conversation clears history. Dimension presets keep their existing subjects and answers. Switching subjects or unmounting cancels playback. Older hosts fall back to plain input.
+
+Deploy RC2 ScopedDraft, ScopedTurn and token-meter before the plugin. H092 reuses DraftEditor, AssistantMarkdown, ProcessHeader and TurnProcessControl. File images, main history and general tools stay unavailable. Public apply ignores scopedChat. H089 returns two empty catalogs and H090 rejects generation with 403. Only the isolated registerProfile fixture injects a synthetic reader for live streams and usage. This supersedes the model access described in earlier versions below.
+
+F296 keeps preview.cmd --menu and explicit data and interpreter settings. F305 pins basic and portrait archives and file hashes in scripts/zhixun-hr-preview.json. When development sources differ, point ZHIXUN_PLUGIN_ROOT at the verified plugin main input for packaging. Only the local preview changes. Employee installations, Web and Linux are outside this check.
+
+Plugin type checking, 181 tests, standalone Electron playback, mock streaming, 48 native component tests and the launcher check passed. Run scripts/desktop-test.mjs with HR_LAYOUT=conversation-demo in the plugin directory and pass the desktop checkout, candidate EXE and SHA256.
+
 ## Native process controls and live checks on synthetic data
 
 P15 · F315 K199 H089 H090 H092. Install RC2 ui-chat and token-meter before plugin source af88590 at 1.0.0. Default preview and installer unchanged. Keep the prior simulation as the offline regression baseline.
