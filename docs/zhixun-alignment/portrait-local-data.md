@@ -2,6 +2,8 @@
 
 English | [中文](portrait-local-data.zh.md)
 
+K201 a1d1bed counts local definitions by group, type, subject and status. Filter from the chart and inspect versions inline. H089/H091 support group changes and atomic moves. Windows standalone checks cover 4 and 15 definitions, published drafts, narrow views and the wizard. Follow plugin docs/analysis-engine.md. Keep definitions.sqlite on upgrade. Group seeding runs once. Counts reuse list without employee queries. 175 tests and standalone startup passed. Base, installers and release unchanged. Production and full host unverified.
+
 K201 · ef1b785 supersedes the five panels below. Tag management opens by default. Define, configure, validate and individually approve samples before local publication. H089 adds tag alongside analysis. H091 stores SQLite definitions and derived DuckDB results per Windows user and source path. Source stays read-only. Model prompts are draft-only. Profile education bands differ from official education records. Follow plugin docs/analysis-engine.md. Standalone Windows Electron, 175 tests and isolated workflow passed. No base, Web, installer or integrated preview change. Production, multiuser access and full host unverified.
 
 Historical versions follow.

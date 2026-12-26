@@ -1,5 +1,7 @@
 # Versions, coverage and open discrepancies
 
+P15 · K201 · a1d1bed · 1.0.0 source only. Tag groups, counts and inline inspection passed in standalone Windows Electron. Preinstall and release unchanged.
+
 P15 · K201 · ef1b785 · Tag management and four-step workflow verified in standalone Windows Electron on the 1.0.0 source baseline.
 
 P15 · K201 · aa2adf8 · Windows standalone preview removes badges and small print. Version and preinstall unchanged.
