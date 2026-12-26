@@ -1,6 +1,6 @@
 # P15 · 人力画像本地文件
 
-K201 · 4f9d667 · 业务库 hr-data.duckdb 只读，标签库 hr-profile.duckdb 在用户目录独立保存语义、规则与结果。原画像继续读取外层快照。 开发版本 1.0.2，配套插件备份分支 backup/hr-engine-dual-20261226。升级按插件 docs/analysis-engine.md 配置 data/engine 下的组织标准化业务库和空标签模板。src/bridge.mjs 固定按操作选择来源，runtime/standard_semantics.py 补视图说明，runtime/profile_store.py 在本机建立工作副本。旧 SQLite 和结果库保留，不自动套用旧规则。业务库或模板不匹配时停止对应读取，修正文件后重新读取。standard_source_test.py、tag_workflow_test.py 和 engine-check.mjs 核对两库错放、912 项字段、人工复核、发布与原画像。 Windows 独立 Electron、185 项 Node 用例和数据装配通过。未更改宿主底座、权限、路由或办公依赖，底座与宿主接口清单无变化。未替换预览、重打安装包或验证生产环境。以下为历史记录。
+K201 · 6d20e40 · 1.0.3 前台与引擎统一只读 hr-data.duckdb，按批次和对象读取用户 hr-profile.duckdb 已启用的正式标签。缺失不补值，外层单库已退役。 P15、F296、H089。开发分支 backup/hr-portrait-dual-20261226。先构建普通版与头像版，再更新 scripts/zhixun-hr-preview.json。preview.cmd 检查 data/engine 下的两库，scripts/package-windows-preview.mjs 与插件 stage-windows-data.py 校验两份摘要及空模板。升级保留用户库，禁用标签重新读取后消失。未修改宿主授权和模型开关。Windows 独立 Electron 通过花名册、双主题、原生会话、27 个维度页面和 78 个图组。portrait_source_test.py、tag_workflow_test.py 验证同名部门、发布和停用。系统 PATH 离线装配通过 snapshot-check.mjs。综合安装包和 Linux 生产待验收。下文为历史版本。
 
 [English](portrait-local-data.md) | 中文
 

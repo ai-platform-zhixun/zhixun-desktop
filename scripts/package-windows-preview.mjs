@@ -87,17 +87,19 @@ export async function verifyInstaller(installer, entry, hrManifest) {
     validate(entry, files, labels)
     if (hrManifest) {
       const resource = join(scratch, 'resources', 'zhixun-hr-profile')
-      const data = join(resource, 'data', 'hr-profile.duckdb')
+      const data = join(resource, 'data', 'engine', 'hr-data.duckdb')
       const python = join(resource, 'data', 'python', 'python.exe')
       assert.deepEqual(JSON.parse(await readFile(join(resource, 'manifest.json'), 'utf8')), hrManifest)
       assert.equal(digest(await readFile(data)), hrManifest.sha256)
+      assert.equal(digest(await readFile(join(resource, 'data', 'engine', 'hr-profile.duckdb'))), hrManifest.profileSha256)
+      assert(!existsSync(join(resource, 'data', 'hr-profile.duckdb')))
       const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(PYTHON|PATH$)/i.test(key)))
       env.Path = join(process.env.SystemRoot, 'System32')
       const info = execFileSync(python, ['-IB', '-c', [
         'import duckdb,json,pathlib,sys',
         'assert pathlib.Path(duckdb.__file__).is_relative_to(pathlib.Path(sys.prefix))',
         'db = duckdb.connect(sys.argv[1], read_only=True, config={"enable_external_access": False})',
-        'print(json.dumps([sys.version.split()[0],duckdb.__version__,db.execute("SELECT revision FROM snapshot_meta").fetchone()[0]]))',
+        'print(json.dumps([sys.version.split()[0],duckdb.__version__,db.execute("SELECT id FROM ingest.release").fetchone()[0]]))',
         'db.close()',
       ].join('\n'), data], { cwd: scratch, env, windowsHide: true, encoding: 'utf8', timeout: 30000 })
       assert.deepEqual(JSON.parse(info), [hrManifest.python, hrManifest.duckdb, hrManifest.revision])
@@ -149,7 +151,7 @@ async function run(args) {
     assert(isAbsolute(python), 'ZHIXUN_HR_PACK_PYTHON must be absolute')
     const resources = join(folder, 'hr-resources')
     hrManifest = JSON.parse(execFileSync(python, ['-B', join(project, 'scripts', 'stage-windows-data.py'),
-      '--data', join(project, 'data', 'hr-profile.duckdb'), '--output', resources], {
+      '--data', join(project, 'data', 'engine', 'hr-data.duckdb'), '--output', resources], {
       cwd:project, encoding:'utf8', windowsHide:true, timeout:120000,
     }))
     console.log('Verified local HR input:', hrManifest.python, hrManifest.duckdb, hrManifest.sha256)
