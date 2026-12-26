@@ -1,5 +1,7 @@
 # Versions, coverage and open discrepancies
 
+P15 · K201 · 49540d8 starts with sources and reuses saved field meanings for local prompt drafts. Standalone plugin 1.0.0 preview, desktop RC2 package unchanged.
+
 P15 · K201 · fbb769e · 1.0.0 unified tag editor passed standalone Windows preview. No package or release.
 
 P15 · K201 · 047addd · 1.0.0 six tag types and pinned references passed standalone Windows preview. No package or release.
