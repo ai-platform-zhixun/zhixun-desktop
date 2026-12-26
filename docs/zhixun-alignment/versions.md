@@ -1,5 +1,7 @@
 # Versions, coverage and open discrepancies
 
+P15 · K201 · 047addd · 1.0.0 six tag types and pinned references passed standalone Windows preview. No package or release.
+
 P15 · K201 · 76431be · 1.0.0 standalone development preview reduces engine navigation. Preinstall unchanged.
 
 P15 · K201 · a1d1bed · 1.0.0 source only. Tag groups, counts and inline inspection passed in standalone Windows Electron. Preinstall and release unchanged.

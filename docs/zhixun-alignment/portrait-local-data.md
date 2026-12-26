@@ -2,6 +2,8 @@
 
 English | [中文](portrait-local-data.zh.md)
 
+K201 047addd counts six tag types, selects type first and pins published upstream versions with reverse lookup. AI extraction is draft only. Check counts, composition and publication in engine-check.mjs. Check cycles, scope and version changes in tag_workflow_test.py. See plugin docs/analysis-engine.md and TagRules.tsx. H089/H091 carry references and scope, tag_workflow.py evaluates one batch. Preserve definitions.sqlite and results.duckdb. Keep local templates separate. Windows standalone Electron, 175 tests and startup passed. No base, permission or preinstall changes. Full host and production unverified.
+
 K201 76431be limits engine navigation to tags, tasks and data sources. Open both profiles from the workbench home. AnalysisEngine.tsx receives only a back action from Workbench.tsx. Standalone Windows navigation, startup and 175 tests passed. No base, permission or H089/H091 changes.
 
 K201 a1d1bed counts local definitions by group, type, subject and status. Filter from the chart and inspect versions inline. H089/H091 support group changes and atomic moves. Windows standalone checks cover 4 and 15 definitions, published drafts, narrow views and the wizard. Follow plugin docs/analysis-engine.md. Keep definitions.sqlite on upgrade. Group seeding runs once. Counts reuse list without employee queries. 175 tests and standalone startup passed. Base, installers and release unchanged. Production and full host unverified.

@@ -2,6 +2,8 @@
 
 [English](portrait-local-data.md) | 中文
 
+K201 · 047addd 按六类统计定义，先选类型再配置。固定已发布上游版本，详情可反查。AI 提取只存草稿。K201 engine-check.mjs 复验六类计数、司龄引用和组合发布。tag_workflow_test.py 验证换版、循环与越界拦截。 按插件 docs/analysis-engine.md，TagRules.tsx 配置规则，H089/H091 传递引用与对象范围，tag_workflow.py 按同批次计算。升级保留 definitions.sqlite 与 results.duckdb，旧摘要模板单列。Windows 独立 Electron、175 项测试及启动冒烟通过。底座、权限、预装未变。整机与生产未验收。
+
 K201 · 76431be 引擎只列标签管理、任务中心和数据源管理。员工与组织画像从工作台首页进入。K201 engine-check.mjs 核对三个入口、窄窗标题和返回首页后的两种画像。 AnalysisEngine.tsx 移除画像跳转，Workbench.tsx 只提供返回动作。Windows 独立预览、175 项测试及启动冒烟通过。底座和 H089/H091 没有接口或权限变化。
 
 K201 · a1d1bed 以业务分组、类型、对象和状态展示标签定义数，点选筛选、同页核对版本与来源。H089/H091 增加本机分组管理与批量移动，无人员覆盖统计。K201 在独立 Electron 复验 4 和 15 条定义、按状态去重、分组移动、详情切换、窄窗及四步制作。 以插件 docs/analysis-engine.md 为准，工作区首次打开按内置规则初始化目录。保留 definitions.sqlite，分类汇总复用 list，未增加画像查询。175 项测试及独立启动通过。底座未变，未打包，未验收生产与全宿主。
