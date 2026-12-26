@@ -4,7 +4,7 @@ C02 · F054 · F306–F314 · H008–H009　[OpenCode Go development preview](op
 
 P15 · K200 · [Standalone insights](portrait-insight.md) · 0.1.48 · 27408ab
 
-P15 · F315 · K199 · H092 · [Scoped portrait conversation](portrait-chat.md) · 0.1.40 · 958dba4
+P15 · F315 K199 H089 H090 H092 · [Native chat and local demo](portrait-chat.md) · 1.0.1-portraits.5 · 4854d9a · Windows RC2 integrated preview uses a local demo with separate history per subject. No model switch, inference or usage. Unreleased.
 
 P15 · [HR briefings by dimension](portrait-brief.md) 0.1.39 bundled skills 8c293a8 · 0.1.38 · 54c9c43 local demo. · 4e70e89 + aee1a0f
 

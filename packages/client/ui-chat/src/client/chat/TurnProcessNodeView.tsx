@@ -21,15 +21,37 @@ export const TurnProcessNodeView = memo(function TurnProcessNodeView({
   const stopped = reason === 'aborted' || reason === 'interrupted'
   const elapsedMs = turn.start === undefined || turn.end === undefined ? undefined
     : Math.max(1000, turn.end.time - turn.start.time)
-  const duration = elapsedMs === undefined || stopped || reason === 'error' ? undefined
+  return <TurnProcessControl {...node.data} open={open} canCollapse={canCollapse} hasContent={turnProcess.hasContent}
+    setOpen={turnProcess.setOpen} stopped={stopped} failed={reason === 'error'} elapsedMs={elapsedMs} t={t} />
+})
+
+/** Shared process disclosure for Session Turns and isolated text-only exchanges. */
+export function TurnProcessControl({
+  turn, messageCount, toolCallCount, subagentCount, open, hasContent, canCollapse, setOpen,
+  elapsedMs, stopped, failed, t,
+}: {
+  turn: number
+  messageCount: number
+  toolCallCount: number
+  subagentCount: number
+  open: boolean
+  hasContent: boolean
+  canCollapse: boolean
+  setOpen: (open: boolean) => void
+  elapsedMs: number | undefined
+  stopped: boolean
+  failed: boolean
+  t: ChatNodeViewProps<'turn-process'>['t']
+}) {
+  const duration = elapsedMs === undefined || stopped || failed ? undefined
     : formatRunDuration(elapsedMs, t)
   // Other end reasons retain elapsed time; only stops and failure replace it.
   const label = stopped ? t('message.stopped')
-    : reason === 'error' ? t('message.turnProcess.failed')
+    : failed ? t('message.turnProcess.failed')
       : duration === undefined ? t('message.turnProcess.worked')
         : t('message.turnProcess.took')
   const announcement = stopped ? t('message.stopped')
-    : reason === 'error' ? t('message.turnProcess.failed')
+    : failed ? t('message.turnProcess.failed')
       : t('message.turnProcess.worked')
   return (
     <>
@@ -38,15 +60,15 @@ export const TurnProcessNodeView = memo(function TurnProcessNodeView({
         type="button"
         className={css.root}
         data-open={open || undefined}
-        data-turn-process={node.data.turn}
-        data-turn-process-messages={node.data.messageCount}
-        data-turn-process-tool-calls={node.data.toolCallCount}
-        data-turn-process-subagents={node.data.subagentCount}
+        data-turn-process={turn}
+        data-turn-process-messages={messageCount}
+        data-turn-process-tool-calls={toolCallCount}
+        data-turn-process-subagents={subagentCount}
         disabled={!canCollapse}
-        aria-expanded={turnProcess.hasContent ? open : undefined}
+        aria-expanded={hasContent ? open : undefined}
         onClick={(event) => {
           event.currentTarget.focus()
-          turnProcess.setOpen(!open)
+          setOpen(!open)
         }}
       >
         <span className={css.label}>
@@ -59,4 +81,4 @@ export const TurnProcessNodeView = memo(function TurnProcessNodeView({
       </button>
     </>
   )
-})
+}

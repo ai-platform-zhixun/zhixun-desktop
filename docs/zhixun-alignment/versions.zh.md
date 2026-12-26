@@ -1,5 +1,7 @@
 # 版本、覆盖范围和未决差异
 
+P15 · F315 K199 H089 H090 H092 · [原生会话与本地演示](portrait-chat.zh.md) · 1.0.1-portraits.5 · 4854d9a · Windows RC2 综合预览固定本地演示，画像历史按对象隔离。无模型开关、调用或用量。未发布。
+
 P15 · K200 · [跨维度总结及依据下钻](portrait-insight.zh.md) · 0.1.48 · 27408ab · 桌面 main 与 Windows 综合预览候选，六个固定演示对象。
 
 P15 · K200 · [关注区与工时方向](portrait-insight.zh.md) · 0.1.47 · 703d339 · Windows Electron 开发预览。核对组织、员工和九维图组，覆盖深浅主题。

@@ -1,5 +1,9 @@
 # Verification log
 
+P15 · F315 K199 H089 H090 H092 · [Native chat and local demo](portrait-chat.md) · 1.0.1-portraits.5 · 4854d9a · Windows RC2 integrated preview uses a local demo with separate history per subject. No model switch, inference or usage. Unreleased. Plugin type checking, 181 tests, standalone Electron playback, mock streaming, 48 native component tests and the launcher check passed.
+
+2026-12-26 · Plugin main 7bf1033, packaged source 4854d9a. Windows RC2 passed a mid-reply switch from organization to employee, stop and clear, insights without generation requests, return to main chat, Word home in both themes and P05 package exclusion. Replaced the default preview, retained the old executable and preserved user data. Legacy catalog IDs and preview hashes differ. Web and Linux remain untested. SHA256 `6ee0cd3fb9d4eff51ec77467aa5ca523add50e9966249b441156f02c5013d69a`.
+
 P15 · K197 and K198 · [Both overviews and nine dimensions](portrait-nine.md) · 0.1.39-portraits.5 · 80ec4ff · The Windows preview was updated. The desktop shortcut opened the organization overview through the menu. Isolated tests passed all 44 view combinations.
 
 P15 · K197 · [Employee and organization ribbon](portrait-ribbon.md) · Windows default preview 0.1.39-portraits.5, plugin 80ec4ff including 7977831. All 11 commands use full brightness and perform no action. Unreleased.

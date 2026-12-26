@@ -1,20 +1,14 @@
 /** Stable process container; display policy changes visibility, never member parents. */
-import { memo, useCallback, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
-import {
-  IconAgentsOutlineRegular, IconApiOutlineRegular, IconBrowseOutlineRegular, IconChevronDownOutlineRegular,
-  IconChevronUpOutlineRegular, IconCodeOutlineRegular, IconContextInjectionOutlineRegular, IconEditOutlineRegular,
-  IconGlobeOutlineRegular, IconPlanOutlineRegular, IconQuestionOutlineRegular, IconSearchOutlineRegular, IconSparkleRegular,
-  IconThinkOutlineRegular, TextShimmer,
-} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { memo, useCallback, useEffect, useId, useRef, useState, type ComponentProps } from 'react'
 import type { GroupKey, NodeReference } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import type { ProcessActivity, RunningProcessActivity } from '../contract/process-groups.ts'
 import type { ChatStoreState } from '../contract/store.ts'
 import type { ChatFlowSlotProps } from '../contract/slots.ts'
 import { turnProcessOpen } from '../stores.ts'
 import { ChatNodeSeat } from './ChatNodeSeat.tsx'
 import { hiddenOrCollapsing } from './flow-motion.ts'
 import { chatRenderKey } from './render-entry.ts'
-import { processTitle, stepRunsGrouped, thinkingTitle } from './step-process.ts'
+import { ProcessHeader } from './ProcessHeader.tsx'
+import { stepRunsGrouped } from './step-process.ts'
 import { useDisclosure } from './use-disclosure.ts'
 import { useProcessScroll } from './use-process-scroll.ts'
 import css from './ChatGroupSeat.module.css'
@@ -25,66 +19,6 @@ type ChatGroupSeatProps = SeatProps & {
   readonly useChatGroup: ChatFlowSlotProps['useChatGroup']
   readonly useGroupHeaderAction: ChatFlowSlotProps['useGroupHeaderAction']
 }
-const PROCESS_TITLE_MINIMUM_MS = 150
-
-type ProcessTitleActivity = ProcessActivity | 'thinking'
-
-interface LiveProcessTitle {
-  readonly activity: RunningProcessActivity | 'thinking'
-  readonly detail: string
-  readonly preparing: boolean
-  /** Thinking title composed from the counts when this title was desired; empty while a tool is live. */
-  readonly thinking: string
-}
-
-const PROCESS_ICONS: Record<ProcessTitleActivity, ReactNode> = {
-  thinking: <IconThinkOutlineRegular />,
-  read: <IconBrowseOutlineRegular size={14} />,
-  readImage: <IconBrowseOutlineRegular size={14} />,
-  search: <IconSearchOutlineRegular size={14} />,
-  edit: <IconEditOutlineRegular size={14} />,
-  write: <IconEditOutlineRegular size={14} />,
-  commands: <IconApiOutlineRegular />,
-  code: <IconCodeOutlineRegular size={14} />,
-  webSearch: <IconGlobeOutlineRegular />,
-  webFetch: <IconBrowseOutlineRegular size={14} />,
-  subagents: <IconAgentsOutlineRegular size={14} />,
-  plan: <IconPlanOutlineRegular />,
-  questions: <IconQuestionOutlineRegular />,
-  tools: <IconSparkleRegular size={14} />,
-  context: <IconContextInjectionOutlineRegular size={14} />,
-}
-
-function sameLiveProcessTitle(left: LiveProcessTitle, right: LiveProcessTitle): boolean {
-  return left.activity === right.activity && left.detail === right.detail && left.preparing === right.preparing
-    && left.thinking === right.thinking
-}
-
-function useStableLiveProcessTitle(desired: LiveProcessTitle, active: boolean): LiveProcessTitle {
-  const [displayed, setDisplayed] = useState(desired)
-  const displayedRef = useRef(displayed)
-  const desiredRef = useRef(desired)
-  const displayedAtRef = useRef(Date.now())
-  useEffect(() => {
-    desiredRef.current = desired
-    if (!active || sameLiveProcessTitle(displayedRef.current, desired)) return
-    const remaining = PROCESS_TITLE_MINIMUM_MS - (Date.now() - displayedAtRef.current)
-    const commit = (): void => {
-      const next = desiredRef.current
-      displayedRef.current = next
-      displayedAtRef.current = Date.now()
-      setDisplayed(next)
-    }
-    if (remaining <= 0) {
-      commit()
-      return
-    }
-    const timer = setTimeout(commit, remaining)
-    return () => { clearTimeout(timer) }
-  }, [active, desired.activity, desired.detail, desired.preparing, desired.thinking])
-  return active ? displayed : desired
-}
-
 
 const GroupMembers = memo(function GroupMembers({ members, ...props }: SeatProps & {
   readonly members: readonly NodeReference[]
@@ -103,34 +37,7 @@ const ProcessGroupHeader = memo(function ProcessGroupHeader({ groupKey, useChatG
   readonly toggle: () => void
 }) {
   const data = useChatGroup(groupKey, group => group?.data)
-  const detailed = usePresentation(policy => data?.closed === false && policy.liveProcessDetail)
-  const live = useStableLiveProcessTitle({
-    activity: data?.summary.running ?? 'thinking',
-    detail: data?.summary.runningDetail ?? '',
-    preparing: data?.summary.preparing === true,
-    thinking: data === undefined || data.closed || data.summary.running !== undefined ? '' : thinkingTitle(data.summary, t),
-  }, data !== undefined && !data.closed)
-  if (data === undefined) return null
-  const label = data.closed ? processTitle(data.summary, t)
-    : live.preparing ? t(`message.stepProcess.prepare.${live.activity === 'thinking' ? 'tools' : live.activity}`)
-      : live.activity === 'thinking' ? live.thinking : t(`message.stepProcess.${live.activity}`)
-  const detail = detailed && !data.closed ? live.detail : ''
-  const title = detail === '' ? label : `${label}${t('message.turnProcess.separator')}${detail}`
-  const activity = data.closed ? data.summary.counts[0]?.kind ?? 'thinking' : live.activity
-  return (
-    <button type="button" className={css.title} aria-expanded={open} aria-controls={bodyId}
-      data-process-activity={activity} onClick={(event) => { event.currentTarget.focus(); toggle() }}>
-      <span className={css.leading} aria-hidden="true">
-        <span className={css.activityIcon} data-step-process-icon>{PROCESS_ICONS[activity]}</span>
-        <span className={css.chevron} data-step-process-chevron>
-          {open ? <IconChevronUpOutlineRegular /> : <IconChevronDownOutlineRegular />}
-        </span>
-      </span>
-      <TextShimmer active={!data.closed}>
-        <TextShimmer className={css.label}>{title}</TextShimmer>
-      </TextShimmer>
-    </button>
-  )
+  return <ProcessHeader data={data} usePresentation={usePresentation} t={t} open={open} bodyId={bodyId} toggle={toggle} />
 })
 
 /** Render a process group with local disclosure and the existing outer-Turn visibility. */

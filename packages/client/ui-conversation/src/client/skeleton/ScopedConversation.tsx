@@ -1,3 +1,4 @@
+import { ScopedDraft } from './ScopedDraft.tsx'
 import type { ScopedConversationInput } from '../contract/slots.ts'
 import { ComposerGlyph } from './ComposerGlyph.tsx'
 import bar from './InputBar.module.css'
@@ -14,7 +15,7 @@ export function ScopedConversation(props: ScopedConversationInput) {
         <div className={css.composerStack}>
           <div className={bar.root}>
             <div className={bar.card} data-composer-card="">
-              {editor}
+              {props.draft ? <ScopedDraft draft={props.draft} busy={busy} disabled={disabled} send={send} stop={stop} /> : editor}
               <div className={bar.row}>
                 {tools}
                 <button type="button" className={bar.primary} aria-label={busy ? stopLabel : sendLabel}

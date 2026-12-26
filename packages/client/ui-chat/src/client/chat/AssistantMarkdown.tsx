@@ -29,7 +29,7 @@ export function localPathMediaUrl(base: string, value: string): string | undefin
 
 export interface AssistantMarkdownProps extends
   Pick<PropsRenderSlots<'conversation.chat.reasoning.body' | 'conversation.chat.message.images'>, 'renderSlot'>,
-  Pick<ChatNodeOwnerProps, 'loadImage'> {
+  Partial<Pick<ChatNodeOwnerProps, 'loadImage'>> {
   /** Render only the requested business portion, preserving original block indexes. */
   groupPart?: string | undefined
   /** Stable Hook forwarded to each independently expandable reasoning block. */
@@ -90,7 +90,7 @@ export const AssistantMarkdown = memo(function AssistantMarkdown({
             streaming={streaming}
             labels={labels}
             fileMentions={mentions}
-            pathImages={pathImages}
+            pathImages={loadImage ? pathImages : undefined}
             textInteractionSource={textInteractionSource}
           />,
         )
@@ -110,6 +110,7 @@ export const AssistantMarkdown = memo(function AssistantMarkdown({
         )
         break
       case 'image': {
+        if (!loadImage) break
         // Consecutive image blocks share one gallery so several images tile
         // into rows instead of each opening a one-image group of its own.
         // Keyed by the group's FIRST block index: a streaming append that

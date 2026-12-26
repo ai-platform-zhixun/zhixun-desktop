@@ -158,6 +158,28 @@ function aggregateAttempts(attempts: readonly NormalizedAttempt[]): TurnTokenUsa
   }
 }
 
+/** Last provider sample from a completed, caller-owned request. */
+export interface ScopedTokenAttempt extends TurnTokenUsageRoute {
+  readonly usage: TokenUsage
+}
+
+/**
+ * Account for caller-owned requests with the same cache and reasoning buckets as a Session.
+ * @param samples - one final sample per attempt, including retries.
+ * @returns Exact totals only if all samples are valid.
+ */
+export function deriveScopedTokenUsage(samples: readonly ScopedTokenAttempt[]): TurnTokenUsage | undefined {
+  const attempts: NormalizedAttempt[] = []
+  for (const sample of samples) {
+    if (!sample?.usage || typeof sample.provider !== 'string' || !sample.provider
+      || typeof sample.model !== 'string' || !sample.model) return undefined
+    const attempt = normalizeUsage(sample.usage, { provider: sample.provider, model: sample.model })
+    if (!attempt) return undefined
+    attempts.push(attempt)
+  }
+  return aggregateAttempts(attempts)
+}
+
 function sameAttempt(
   state: Exclude<AttemptState, { kind: 'idle' }>,
   turn: number,
