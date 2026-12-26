@@ -1,5 +1,7 @@
 # Versions, coverage and open discrepancies
 
+P15 · K199 F305 · [Native portrait chat](portrait-chat.md) · 1.0.2-portraits.5 · a95926b · Removed the local demo label in the composer and calculation details. Responses remain local with no model switch.
+
 P15 · F315 K199 H089 H090 H092 · [Native chat and local demo](portrait-chat.md) · 1.0.1-portraits.5 · 4854d9a · Windows RC2 integrated preview uses a local demo with separate history per subject. No model switch, inference or usage. Unreleased.
 
 P15 · K201 · 6f17bf0 standalone 1.0.2 preview verifies the complete dictionary and coverage on 29 tables and 239 columns. No preload or release change.

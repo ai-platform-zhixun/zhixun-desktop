@@ -2,13 +2,23 @@
 
 English | [中文](portrait-chat.zh.md)
 
+## Current composer · 1.0.2-portraits.5 · a95926b
+
+Windows RC2 passed checks for right-aligned Send in insights, label removal in organization and employee views, subject isolation, stop, branding, Word home and retired package exclusion. The first Word new-document check timed out waiting for the previous template to close. The same installer passed in a fresh profile. Replaced the default preview and preserved user data. Web and Linux remain untested. Unreleased. SHA256 `78a5484a7f2c3c3f6316da99c881d9276237332b26b9211eb34a5793adcc5880`.
+
+The organization and employee overviews, dimension follow-ups, insights and empty model catalog omit mode labels. Subject names and dates remain. Send and stop stay on the right in native and fallback inputs.
+
+An empty catalog returns null in src/ModelPicker.tsx. src/Organization.tsx and src/InsightPage.tsx show the basis without a prefix. src/insight-page.css gives the sole send control an automatic start margin. H089, H090, H092 and host factories are unchanged. F305 updates both archives and file hashes. Recheck empty catalogs, 403 and subject isolation after upgrades.
+
+Windows RC2 plugin type checking and 182 tests passed. Standalone Electron exercised native components and simulated streaming. Removing the label initially left a 246 px gap to the right of Send. After correction conversation-demo.mjs verified a 0 to 24 px gap.
+
 ## Workbench demo scope · 1.0.1-portraits.5 · 4854d9a
 
 2026-12-26 · Plugin main 7bf1033, packaged source 4854d9a. Windows RC2 passed a mid-reply switch from organization to employee, stop and clear, insights without generation requests, return to main chat, Word home in both themes and P05 package exclusion. Replaced the default preview, retained the old executable and preserved user data. Legacy catalog IDs and preview hashes differ. Web and Linux remain untested. SHA256 `6ee0cd3fb9d4eff51ec77467aa5ca523add50e9966249b441156f02c5013d69a`.
 
 Windows RC2 integrated preview uses a local demo with separate history per subject. No model switch, inference or usage. Unreleased.
 
-Open insights for an organization or employee and select a preset. In the organization overview ask “统计人员状态” to check headcount, attendance rate, incremental text and expandable local basis. The composer says “本地演示”. Stop prevents further text and a new conversation clears history. Dimension presets keep their existing subjects and answers. Switching subjects or unmounting cancels playback. Older hosts fall back to plain input.
+Open insights for an organization or employee and select a preset. In the organization overview ask “统计人员状态” to check headcount, attendance rate, incremental text and expandable local basis.  Stop prevents further text and a new conversation clears history. Dimension presets keep their existing subjects and answers. Switching subjects or unmounting cancels playback. Older hosts fall back to plain input.
 
 Deploy RC2 ScopedDraft, ScopedTurn and token-meter before the plugin. H092 reuses DraftEditor, AssistantMarkdown, ProcessHeader and TurnProcessControl. File images, main history and general tools stay unavailable. Public apply ignores scopedChat. H089 returns two empty catalogs and H090 rejects generation with 403. Only the isolated registerProfile fixture injects a synthetic reader for live streams and usage. This supersedes the model access described in earlier versions below.
 
