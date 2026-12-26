@@ -2,6 +2,8 @@
 
 P15 · F315 K199 H089 H090 H092 · [Native chat and local demo](portrait-chat.md) · 1.0.1-portraits.5 · 4854d9a · Windows RC2 integrated preview uses a local demo with separate history per subject. No model switch, inference or usage. Unreleased.
 
+P15 · K201 · 6f17bf0 standalone 1.0.2 preview verifies the complete dictionary and coverage on 29 tables and 239 columns. No preload or release change.
+
 P15 · K201 · 49540d8 starts with sources and reuses saved field meanings for local prompt drafts. Standalone plugin 1.0.0 preview, desktop RC2 package unchanged.
 
 P15 · K201 · fbb769e · 1.0.0 unified tag editor passed standalone Windows preview. No package or release.

@@ -4,6 +4,8 @@
 
 H089 H090 · af88590 · [画像专用会话](portrait-chat.zh.md) · 下述文件模式禁用规则仍为默认。仅限宿主显式配置 scopedChat=true 的 P1 拟真常规问答。local 数据、制表及语义推理不可用，安装包未变。
 
+K201 · 6f17bf0 内置当前 DuckDB 的 29 表、239 字段语义，按六个业务主题和非空覆盖检索。员工提示词可直接引用，保留本机修订。K201 engine-check.mjs 验证全空筛选、字段修订、跨表检索和重开，tag_workflow_test.py 验证全量字段与旧 ID。 插件 docs/analysis-engine.md 和 runtime/field_semantics.py 记录适用范围。内置定义无需写入源文件。SQLite 旧引用优先，类型改变待复核。底座、权限与接口路径不变。Windows 独立预览通过，未发布，生产未测。
+
 K201 · 49540d8 分析引擎默认从数据源管理进入，29 张授权表可查字段、确认语义、引用到标签。工时按固定公式验证，员工 AI 草稿按引用在本机起草，未接模型。K201 engine-check.mjs 核对月工时和月份语义、提示词采用与重开、最新标签排序、工时依据及画像回归。 见插件 docs/analysis-engine.md，升级保留用户 definitions.sqlite，自动新增 field_bindings 表。宿主底座、权限、接口路径不变。仅 Windows Electron 独立预览，未发布或验证生产端。
 
 K201 · fbb769e 首页按员工、组织筛选四类定义，新建直达定义。统一四步流程取代六类弹窗，版本引用保留。K201 engine-check.mjs 核对直接新建、对象切换、提示词保留、依据复核及手动发布。 见插件 docs/analysis-engine.md。TagAtlas.tsx 与 TagLibrary.tsx 按对象汇总。TagWizard.tsx、TagRules.tsx 和 TagViews.tsx 分栏配置及复核，AI 仍只存草稿。保留所有既有文件。独立 Windows Electron 和启动冒烟通过，工作区含并行用例共 179 项通过。底座、权限、H089/H091 及预装未变。未验收整机或生产。
