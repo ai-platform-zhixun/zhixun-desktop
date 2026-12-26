@@ -1,5 +1,7 @@
 # Versions, coverage and open discrepancies
 
+P15 · K201 · ef1b785 · Tag management and four-step workflow verified in standalone Windows Electron on the 1.0.0 source baseline.
+
 P15 · K201 · aa2adf8 · Windows standalone preview removes badges and small print. Version and preinstall unchanged.
 
 P15 · K201 · [Analysis engine](portrait-local-data.md) · fa335c0 · 1.0.0 source baseline, standalone Windows checks. No change to preinstall or release.

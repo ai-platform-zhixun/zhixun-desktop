@@ -2,6 +2,10 @@
 
 English | [中文](portrait-local-data.zh.md)
 
+K201 · ef1b785 supersedes the five panels below. Tag management opens by default. Define, configure, validate and individually approve samples before local publication. H089 adds tag alongside analysis. H091 stores SQLite definitions and derived DuckDB results per Windows user and source path. Source stays read-only. Model prompts are draft-only. Profile education bands differ from official education records. Follow plugin docs/analysis-engine.md. Standalone Windows Electron, 175 tests and isolated workflow passed. No base, Web, installer or integrated preview change. Production, multiuser access and full host unverified.
+
+Historical versions follow.
+
 K201 · aa2adf8 supersedes the f163238 header. Keep only back and title. Remove small print and move date and version into task history. Source notes retain usage and limits. Profile cards lose duplicate badges and preset feedback retains its attribution. engine-check.mjs covers all five pages and source notes. Files, validation, calculations, base and host contracts unchanged.
 
 K201 · Analysis engine development preview on the 1.0.0 baseline, shared plugin fa335c0. Home opens datasets, metrics, tags, insights and session tasks. H089 accepts only `{"op":"analysis"}` for this read. H091 returns source schemas, aggregated counts and quality checks through local Python. Only employees with one nonempty grade in each of three years qualify. Report incomplete records separately. Apply trial changes explicitly, clear tasks on exit, and clear results on error before retrying. No writes, model calls or other workbenches.

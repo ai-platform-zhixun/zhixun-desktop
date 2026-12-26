@@ -1,5 +1,7 @@
 # 版本、覆盖范围和未决差异
 
+P15 · K201 · ef1b785 · 标签管理及四步制作，Windows 独立 Electron 通过，沿用插件 1.0.0 源码基线。
+
 P15 · K201 · aa2adf8 · Windows 独立预览去掉页眉角标和辅助小字，版本与预装不变。
 
 P15 · K201 · [AI 分析引擎](portrait-local-data.zh.md) · fa335c0 · 1.0.0 源码基线，Windows 独立验收，预装归档和正式版本不变。
