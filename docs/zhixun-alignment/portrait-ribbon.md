@@ -2,6 +2,8 @@
 
 English | [中文](portrait-ribbon.zh.md)
 
+1.0.34 · 0182f1a. Use the same first button in hw-top in src/Organization.tsx for organization and employee insights and dimensions. Share the icon, label and styling. Keep the accessible name 展开智询. Hide it in reports and classic dashboards.
+
 1.0.33 · a9c26a8. Use the existing shortcut for the travel panel. Show charts, interpretation and then the map. Both depths preserve the original chart order.
 
 1.0.32 · d3019a5. From staffing or hours, use PersonnelRollup in src/ScopeFacts.tsx to drill from unit to department and monthly employee evidence. Do not add the inclusive administrative services view twice. Unassigned people remain with their unit.

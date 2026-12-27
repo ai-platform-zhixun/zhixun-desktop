@@ -2,6 +2,8 @@
 
 English | [中文](portrait-insight.zh.md)
 
+1.0.34 · 0182f1a. In either insight view use the left Zhixun icon and label in the navigation row to open and focus chat. Closing restores the button. Remove the old opener from the title row. Hide both chat and launcher during a report and restore the previous state on exit. Retain the heading, suggested questions and findings.
+
 1.0.33 · a9c26a8. Keep hours and schedules first for organizations and clock records first for employees. src/Layered.tsx identifies the travel or trip area. src/TopicBoard.tsx renders one map after that area’s original charts and findings. Preserve both depths, navigation, overview, city selection and metrics.
 
 1.0.32 · d3019a5. Use the same personnel and month keys for the group, units and departments. src/personnel-rollup.ts supplies both overview modes and dimensions. In November 312 met the monthly threshold, 40 in all three months. The corresponding department counts were 9 and 3. Sixteen joined, four left and fourteen of the new hires remain. Business events retain their own grain.
