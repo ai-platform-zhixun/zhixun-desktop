@@ -2,7 +2,11 @@
 
 [English](portrait-chat.md) | 中文
 
-## 当前输入框 · 1.0.2-portraits.5 · a95926b
+## 1.0.11 · K200 · be52dbf
+
+组织或员工进入智询洞察后，宽窗左侧直接提供原生对话栏。可收起、重新打开、新建对话、从页尾追问。窄窗默认收起。汇报模式暂时隐藏对话。InsightPage.tsx 和 LeaderBrief.tsx 共用 PortraitConversation，标题复用智询标识。沿用 H092，输入与建议问题使用当前画像范围，切换对象释放当前会话。未增加权限、持久化或模型调用。复验见 [智询洞察](portrait-insight.zh.md)。
+
+## 原输入框 · 1.0.2-portraits.5 · a95926b
 
 Windows RC2 综合包已通过洞察输入框右对齐、组织和员工无模式标签、切换对象、停止、启动标识、Word 首页和退役包排除检查。Word 新建后旧模板退出初次超时，同包隔离复测通过。已替换默认预览，未改用户数据。Web 和 Linux 未验收，未正式发布。 SHA256 `78a5484a7f2c3c3f6316da99c881d9276237332b26b9211eb34a5793adcc5880`.
 

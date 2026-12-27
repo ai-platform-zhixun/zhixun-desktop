@@ -1,5 +1,15 @@
 # People Insights · Standalone insights
 
+English | [中文](portrait-insight.zh.md)
+
+## K200 / K197 · 1.0.11 · be52dbf · Scoped chat and dimension dashboards
+
+Organization and employee insights reuse brand.png. [Scoped chat](portrait-chat.md) opens at a content width of 1040 pixels or more. Smaller windows have an open button. Suggested questions and typed input share the current profile conversation. Presenting hides chat until exit. The compact full report and section navigation remain.
+
+Home analysis links and tabs now use one dashboard. Organization.tsx removes SubjectCanvas routing and reuses GroupBoard, EmployeeOverview, Layered, Identity and the existing all-information grid. Metric cards, chart groups, details, role and depth controls remain. The classic view is separate. Evidence for the group, IT Department II and seven staff members keeps the November records. Full detail merges matching months while retaining earlier history and separate weekly views. Missing review years have an explicit label.
+
+Standalone Electron checks executive, basis, dimension-insights, insight and ribbon covered 43 routes, 32 judgments, 78 chart groups, narrow chat, presentation and return. Installation and production are tracked separately. This section supersedes the dimension layout below.
+
 P15 / K200 / K197 · 2bbf8c5 · 1.0.10 reduces vertical scrolling in profiles
 
 2026-12-27. Organization and employee profiles retain the existing entries and open at full depth. Keep assessments, tags, figures, charts, avatars, evidence and report generation. Consolidate repeated title rows and place reading controls alongside the assessment. Wide layouts show section titles, tags and actions together, with the skill radar beside the task records. Jump to dimensions, findings or follow-up questions without changing depth. Return to the top from the footer. The original tabs still open detailed analysis.

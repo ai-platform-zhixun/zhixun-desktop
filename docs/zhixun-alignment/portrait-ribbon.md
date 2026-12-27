@@ -2,7 +2,7 @@
 
 English | [中文](portrait-ribbon.zh.md)
 
-For the 1.0.10 reading area see [K200 insights](portrait-insight.md). Commit 2bbf8c5 uses data-reading for one row on wide screens and wrapping at narrow widths. The previous fixed 80-pixel height remains outside this area. Categories, buttons, permissions and click behavior are unchanged.
+1.0.11 · be52dbf · Only Insights sets data-reading=true for a single row when wide and wrapping when narrow. Overview, nine dimensions and all information use the original two rows. Verify 1366, 760 and 360 pixels. [Insights](portrait-insight.md) · Categories, commands and permissions are unchanged.
 
 ## Implementation and upgrade
 

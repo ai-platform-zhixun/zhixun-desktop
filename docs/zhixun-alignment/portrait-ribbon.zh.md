@@ -2,7 +2,7 @@
 
 [English](portrait-ribbon.md) | 中文
 
-1.0.10 阅读区更新见 [K200 洞察](portrait-insight.zh.md)。2bbf8c5 用 data-reading 将原双行功能栏合并为宽窗一行，小窗口按宽度换行。下文 80 像素固定高度仅保留在非阅读区。分类、按钮、权限和点击行为不变。
+1.0.11 · be52dbf · 仅智询洞察使用 data-reading=true，宽窗一行，窄窗换行。概览、九维和全部信息复用两行功能栏。复验 1366、760、360 像素。 [智询洞察](portrait-insight.zh.md) · 分类、命令及权限不变。
 
 ## 实现和升级
 

@@ -2,7 +2,11 @@
 
 English | [中文](portrait-chat.zh.md)
 
-## Current composer · 1.0.2-portraits.5 · a95926b
+## 1.0.11 · K200 · be52dbf
+
+Wide organization and employee insight pages open the native conversation on the left. Users may collapse or reopen it, start a new conversation or ask from the footer. Narrow windows start collapsed. Presentation temporarily hides chat. InsightPage.tsx and LeaderBrief.tsx share PortraitConversation and the workbench mark. H092 is unchanged. Questions stay with the selected profile and switching profiles releases the conversation. No additional permissions, persistence or model calls. See [Insights](portrait-insight.md).
+
+## Previous composer · 1.0.2-portraits.5 · a95926b
 
 Windows RC2 passed checks for right-aligned Send in insights, label removal in organization and employee views, subject isolation, stop, branding, Word home and retired package exclusion. The first Word new-document check timed out waiting for the previous template to close. The same installer passed in a fresh profile. Replaced the default preview and preserved user data. Web and Linux remain untested. Unreleased. SHA256 `78a5484a7f2c3c3f6316da99c881d9276237332b26b9211eb34a5793adcc5880`.
 

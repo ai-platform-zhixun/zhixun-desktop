@@ -1,0 +1,22 @@
+# Bilingual-pair consistency record for portrait-insight.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-insight.md
+/people-insights-standalone-insights:
+  en: 4a6a7cd61e2e93bb
+  zh: 42f6739e54e1121d
+/people-insights-standalone-insights/k200-k197-1-0-11-be52dbf-scoped-chat-and-dimension-dashboards:
+  en: 59388ec1fd7f432f
+  zh: 3e2e1f8917a6b458
+/people-insights-standalone-insights/k200-k197-1-0-11-be52dbf-scoped-chat-and-dimension-dashboards/1-0-9-history:
+  en: e96094638bc3c9b0
+  zh: d2762d60f2d465bd
+/people-insights-standalone-insights/k200-k197-1-0-11-be52dbf-scoped-chat-and-dimension-dashboards/1-0-8-history:
+  en: 3f70f63cc390c310
+  zh: bc6064d85aaa0601
+/people-insights-standalone-insights/k200-k197-1-0-11-be52dbf-scoped-chat-and-dimension-dashboards/historical-1-0-7-entry-superseded-by-1-0-8:
+  en: 9dda74def1d6305c
+  zh: 7dc78f0959ab7ad1
+/people-insights-standalone-insights/k200-k197-1-0-11-be52dbf-scoped-chat-and-dimension-dashboards/1-0-6-and-earlier:
+  en: 8d1a86bdad19e50b
+  zh: fcfd8224e650ab5d
