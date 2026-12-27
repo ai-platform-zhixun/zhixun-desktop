@@ -2,6 +2,14 @@
 
 English | [中文](portrait-chat.zh.md)
 
+## K199 K200 · 1.0.29 · 89321c0 · Suggested questions
+
+Organization and employee chats share src/ChatQuestions.tsx. Empty and cleared chats display prompts. Drafts leave visibility intact. Sending or generating collapses them. Users can reveal them while waiting, with submission disabled. Completion and interruption never force expansion. Reset the choice on the next turn. Reopening a populated panel shows a collapsed list. In-page prompts are unchanged.
+
+src/InsightPage.tsx uses job and history identifiers, src/Organization.tsx uses TurnInfo.id, and src/Workbench.tsx and src/HoursControls.tsx cover older views. Carry these entries and src/chat.css together. No additional persistence, network requests or peer dependencies. Keep existing stop, retry, panel defaults and H088 through H092 permissions and disposal.
+
+Run scripts/question-toggle-check.mjs via scripts/profile-height-check.mjs. The 1.0.28 archive kept eight buttons visible during generation. Check empty, send, completion, manual reveal, next send, stop, reopen and clear.
+
 K199 K200 · 1.0.28 · 46f476b. Chat starts closed. Staffing questions use on-duty counts. Destination answers use city and purpose totals. Feedback answers use a supervisor quote and summarized group opinions. Keep conversation scope, progress and cancellation.
 
 K197 K199 · 1.0.27 · fe39746. The employee identity card follows the available canvas as chat toggles. The default closed state, drafts and H088 through H092 stay unchanged. HR_LAYOUT=profile-height checks both states.
