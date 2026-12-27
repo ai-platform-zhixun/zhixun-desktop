@@ -1,5 +1,7 @@
 # P15 · Windows 九维画像打包
 
+1.0.34 · 0182f1a · 升级后按 scripts/zhixun-hr-preview.json 核验两包，以 HR_LAYOUT=profile-height 运行 scripts/profile-height-check.mjs。检查组织和员工洞察共用左侧按钮、焦点、收起重开、汇报恢复和旧入口移除。
+
 1.0.33 · a9c26a8 · scripts/zhixun-hr-preview.json 固定两包摘要。升级或换包后运行 HR_LAYOUT=profile-height，在 scripts/profile-height-check.mjs 核对组织与员工首组、差旅地图数量和顺序，复验城市与期间选择。
 
 1.0.32 · d3019a5 · scripts/zhixun-hr-preview.json 固定两个归档和源码，先运行 npm.cmd test 和 data/python/Scripts/python.exe scripts/personnel-rollup.py，再核对 HR_LAYOUT 的 scope-coverage、executive、roster-sample。仅抽查员工，不遍历画像。沿用综合包独立验收和默认程序摘要核对。

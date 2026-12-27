@@ -2,6 +2,8 @@
 
 English | [中文](portrait-chat.zh.md)
 
+1.0.34 · 0182f1a. useInsightChat in src/InsightPage.tsx starts closed. The left Zhixun button and suggested questions open the same insight conversation. Closing and reopening preserves it for the current profile. Keep profiles isolated and use the existing dimension conversation on dimension pages. No new host interface or companion plugin is required.
+
 1.0.32 · d3019a5. Use the active organization and period in answers and reports. Distinguish a single month from three consecutive months and join events from current new hires. Keep the existing local data scope.
 
 1.0.31 · bd26f4b. src/InsightPage.tsx and src/LeaderBrief.tsx share scopeQuestions. Prefer supported questions about work, handovers, performance and workload. Collapse on send and allow manual expansion.
