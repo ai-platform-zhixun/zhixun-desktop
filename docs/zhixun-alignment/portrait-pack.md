@@ -1,5 +1,21 @@
 # P15 · Windows packaging for nine HR dimensions
 
+P15 · K197 F305 · 1.0.27 · fe39746. Verify both archives before updating scripts/zhixun-hr-preview.json. Run HR_LAYOUT=profile-height on the candidate and default builds. Launcher, data isolation and permissions remain unchanged.
+
+P15 · K197 K199 K200 K201 F305 · 2026-12-27. Build both shared archives from 1.0.26 · a70371f, then check scripts/zhixun-hr-preview.json and the nine view resources before the combined Windows build. Basic SHA-256 `1ef809eb7eca42f9b210f4397e060d0c00d0a6c32bd30382a465a2772049f4fa`, 1.0.26-portraits.5 `2823ca4ff50622ebe2fe363d84b7bc3eac07d2db0fbb7deffabd6e532d89789d`. Verify [collapsed chat and colors](portrait-insight.md). Local preview only. Preserve existing data and the previous accepted build.
+
+P15 · K197 K199 K200 F305 · 2026-12-27. Build both shared plugin archives from 1.0.25 · 540b185 first. Verify nine views, scripts and digests against scripts/zhixun-hr-preview.json before the combined Windows build. Retest [rotations and progress](portrait-insight.md). Basic SHA-256 `dd4cafbb428043c6b523c690f045e0ae827fedaab067410c0643a7f108d69711`, 1.0.25-portraits.5 `024d4ad0dc83a2c86fd19260631479fe700b94e8f4476e58642f361ab395911d`. Local development only. Skip mismatched candidates and keep existing data and the accepted fallback.
+
+P15 · K200 K197 F305 · [360 feedback and nine dimensions](portrait-insight.md) · Plugin 76136b2. scripts/zhixun-hr-preview.json pins the new dimension name, hr-competency guide and examples, ordinary and portrait builds. Integrated preview uses the portrait build. Existing local data stays read-only and outside Git.
+
+1.0.24 · `064b6c6be3bb4190623f8c620615eeeda0770648ad754a3c0b1ea3b60bae0560` · 1.0.24-portraits.5 · `c080ef1d08ad25c8a8481fdc100f0526e7b9194c9e0729e0f481a1a3084dbc65`
+
+P15 · K200 K197 F305 · [Department and employee insights](portrait-insight.md) · 2026-12-27. Check 1.0.23 and 1.0.23-portraits.5 against plugin commit cf74f8b. scripts/zhixun-hr-preview.json pins both archives and their client and runtime digests. Windows RC2 integrates the portrait version. Keep K201 and the two database boundaries. Compare both depths with the 1.0.16 panels and verify navigation from composition to employee contribution. Stop replacement on a digest mismatch. See [development preview](windows-development.md).
+
+P15 · K200 K197 F305 · [Management readings and emphasis](portrait-insight.md) · 2026-12-27. Shared plugin 45afd2f retains K201 shared sources from 1.0.21. Verify 1.0.22 and 1.0.22-portraits.5, then pin the source and file hashes in scripts/zhixun-hr-preview.json. The integrated preview uses the portrait package. Tag criteria, both databases and host permissions remain unchanged. Check panel order at both depths with the single contribution title mapping. On any hash mismatch, keep the accepted build. See the [development preview](windows-development.md) for desktop status.
+
+P15 · [Analysis engine](portrait-local-data.md) · 2026-12-27. K201 · 642ddc6 · P15 F305 Windows RC2 preview upgrades 1.0.20 to 1.0.21-portraits.5, preserving both databases and preview data. Configure travel and finance examples under Data sources and reuse their fields. Build plugin 642ddc6 first and pin both archives in scripts/zhixun-hr-preview.json. Candidate integrated-olY02E and the desktop shortcut use the same artifact. Checked eight plugins, P05 exclusion, Office home pages and branding. Menu option 1, two organization reviews, task #72, both results and source references passed. Verified both program directories released after exit. 233 plugin and 29 preview tests passed. SHA256 19db50de2514dc9504190953612a264874037540623304f9c062943c324f34e1. Local examples only. No live MCP or production release.
+
 English | [中文](portrait-pack.zh.md)
 
 ## Requirements
@@ -30,3 +46,5 @@ Use the system SDK when available. Offline machines can configure an absolute of
 ## Windows verification
 
 2026-12-25 · Windows x64 checkout bdf6c0da6 based on desktop main f56b701f0, shared plugin 80ec4ff. The normal root command built eight plugins. All 11 gates passed. Installer SHA256 `a203c6ab5c04b1de509034946ce50bc77b5535c5723639211914554d4938d0de`. Verified packaged versions, code digests, 21 resources and retired plugin exclusion. The isolated desktop passed branding, three Office home screens, both roles for both levels on two overviews and nine dimensions (44 combinations), readings, six department portraits, department hours and return to the roster. The generic avatar path passed manifest assembly for eight plugins only. Build host Node 24.22.2 emitted an engine warning. Packaged runtime 24.22.3. The active binary and data were preserved. No business data, online model or Linux checks. Unreleased.
+
+[Local HR data in 0.1.49](portrait-local-data.md) supplies the current integrated candidate. The launcher detects the shared plugin data directory. The archive contains its README.

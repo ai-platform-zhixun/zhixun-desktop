@@ -3,17 +3,32 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-chat.md
 /p15-scoped-portrait-conversation:
-  en: 7e5763599abedb89
-  zh: e85d2aa5f5a3c9ca
-/p15-scoped-portrait-conversation/current-composer-1-0-2-portraits-5-a95926b:
-  en: 0acc5f6ad9a303ee
-  zh: 9d9d3e139c36e06d
+  en: d5d4229bcacadee7
+  zh: 31c8c8c9aba07ec8
+/p15-scoped-portrait-conversation/k199-k197-k200-1-0-26-a70371f-2026-12-27:
+  en: 0bb4e7d6cc09b425
+  zh: 3fc666645260e02b
+/p15-scoped-portrait-conversation/k199-k200-1-0-25-540b185-2026-12-27:
+  en: 29a577876c75e260
+  zh: fba024c89ba9adcd
+/p15-scoped-portrait-conversation/1-0-11-k200-be52dbf:
+  en: 52b7063feccb238b
+  zh: 8de675b1de6372d7
+/p15-scoped-portrait-conversation/previous-composer-1-0-2-portraits-5-a95926b:
+  en: 7149dd8b232e4559
+  zh: eabc1b4ecaaba946
 /p15-scoped-portrait-conversation/workbench-demo-scope-1-0-1-portraits-5-4854d9a:
   en: 116440b8a78db80c
   zh: 134a4d6d3ca28c89
-/p15-scoped-portrait-conversation/interaction-and-scope:
-  en: e67567c4dc4c47a3
-  zh: 65dd4afd31eaceb1
+/p15-scoped-portrait-conversation/native-process-controls-and-live-checks-on-synthetic-data:
+  en: 1d0937def929be38
+  zh: 27b5b2e46b6f94de
+/p15-scoped-portrait-conversation/local-file-mode-in-1-0-0:
+  en: aa7533d29f5f7b27
+  zh: c623282e5a471e44
+/p15-scoped-portrait-conversation/historical-behavior-in-0-1-40:
+  en: 8941e0f3770298e8
+  zh: 16eeb5f6e2915e44
 /p15-scoped-portrait-conversation/implementation-and-upgrades:
   en: 2acbd5cc7b8e07c8
   zh: 8de7a69e07e584ce

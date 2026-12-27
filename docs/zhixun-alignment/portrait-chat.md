@@ -2,7 +2,23 @@
 
 English | [中文](portrait-chat.zh.md)
 
-## Current composer · 1.0.2-portraits.5 · a95926b
+K197 K199 · 1.0.27 · fe39746. The employee identity card follows the available canvas as chat toggles. The default closed state, drafts and H088 through H092 stay unchanged. HR_LAYOUT=profile-height checks both states.
+
+## K199, K197, K200 · 1.0.26 · a70371f · 2026-12-27
+
+This replaces the wide-screen default from 1.0.11. src/InsightPage.tsx starts closed and resizing cannot force it open. Explicit actions and prompts open chat. Reporting temporarily hides it. Assistants in src/Organization.tsx and src/Workbench.tsx start closed too. A new subject resets visibility. Reopening chat on the same subject resumes the conversation. Keep progress, stop, retry, host factories, local fallback and model permissions.
+
+Use scripts/conversation-demo.mjs for native input and scope isolation. Use scripts/check-ribbon.mjs for draft retention. Earlier defaults below are historical.
+
+## K199 · K200 · 1.0.25 · 540b185 · 2026-12-27
+
+Rotation questions use the current organization or employee in the local preview. src/InsightPage.tsx and src/PortraitConversation.tsx show immediate progress and progressive answers. Stopped replies support retry. Changing subject or closing clears pending display tasks. Fixture replies need no external model. The session factory, permissions and local input fallback remain unchanged. scripts/rotation-check.mjs checks cancellation, retry, answers and report dates. See [insights](portrait-insight.md).
+
+## 1.0.11 · K200 · be52dbf
+
+Wide organization and employee insight pages open the native conversation on the left. Users may collapse or reopen it, start a new conversation or ask from the footer. Narrow windows start collapsed. Presentation temporarily hides chat. InsightPage.tsx and LeaderBrief.tsx share PortraitConversation and the workbench mark. H092 is unchanged. Questions stay with the selected profile and switching profiles releases the conversation. No additional permissions, persistence or model calls. See [Insights](portrait-insight.md).
+
+## Previous composer · 1.0.2-portraits.5 · a95926b
 
 Windows RC2 passed checks for right-aligned Send in insights, label removal in organization and employee views, subject isolation, stop, branding, Word home and retired package exclusion. The first Word new-document check timed out waiting for the previous template to close. The same installer passed in a fresh profile. Replaced the default preview and preserved user data. Web and Linux remain untested. Unreleased. SHA256 `78a5484a7f2c3c3f6316da99c881d9276237332b26b9211eb34a5793adcc5880`.
 
@@ -26,7 +42,27 @@ F296 keeps preview.cmd --menu and explicit data and interpreter settings. F305 p
 
 Plugin type checking, 181 tests, standalone Electron playback, mock streaming, 48 native component tests and the launcher check passed. Run scripts/desktop-test.mjs with HR_LAYOUT=conversation-demo in the plugin directory and pass the desktop checkout, candidate EXE and SHA256.
 
-## Interaction and scope
+## Native process controls and live checks on synthetic data
+
+P15 · F315 K199 H089 H090 H092. Install RC2 ui-chat and token-meter before plugin source af88590 at 1.0.0. Default preview and installer unchanged. Keep the prior simulation as the offline regression baseline.
+
+ScopedTurn.tsx shares AssistantMarkdown, TurnProcessControl, ProcessHeader, ReasoningRow, RunningStatus and TurnUsagePanel with main Chat. Host preferences govern folding. After completion, open duration, completed analysis and thinking. Stopping keeps visible text. In token-meter/src/turn-usage.ts, deriveScopedTokenUsage shares normalizeUsage and aggregateAttempts with Chat. Count the last sample of each attempt including validation retries. Hide missing or contradictory totals. Preserve the client export and turnId, historical, failed and attempts on the root factory during upgrades. Without the slots the plugin uses its own UI.
+
+Host opt-in via scopedChat=true enables the scope=portrait catalog and NDJSON chat without audience in registerProfile in src/index.ts. Default catalog empty and generation 403. src/generation.ts checks the object and P1 simulation snapshot, computes shares locally, signals actual thinking activity and displays the public basis field. Raw reasoning, main history, files and tools stay outside this exchange. Keep up to 40 turns in memory per object. Reset clears them. Switching or unloading cancels requests. Allow three concurrent requests, a 155-second timeout and retry. Disable the setting and reload for offline operation. Dimensions, standalone insights, roster and semantic permissions are unchanged.
+
+On Windows with Node 24, follow plugin docs/streaming-insights.md to run the Electron check using conversation-live.mjs. MiMo-V2.6-Flash answered the same question with 80% present and 20% traveling in both interfaces. Both exposed process details, usage and stop. Main Chat ran in an isolated existing preview. The portrait used an RC2 source fixture and synthetic data. A separate main Chat tool run exceeded 75 seconds. The scoped-turn, chat-view, turn-usage-panel, turn-usage and scoped suites passed 251 tests and the plugin passed 184. Offline checks covered switching objects, retry, dark and light themes and fallback. Integrated installation, Web and Linux remain unverified. Unreleased.
+
+## Local file mode in 1.0.0
+
+P15 · F315 K199 H092 · [Scoped portrait conversation](portrait-chat.md) · 1.0.0 source a0ea951 with RC2. Isolated Windows Electron verified native editing, simulated reasoning, streaming, usage, cancellation, retry, scope changes and standalone fallback. Models remain off. No package update.
+
+Integrate desktop ui-conversation and ui-chat before zx-hr-profile. ScopedConversation.tsx accepts an optional draft for ScopedDraft.tsx, which uses DraftEditor with private Lexical undo history. register-node-renderers.ts registers the root conversation.chat.scoped-turn factory. ScopedTurn.tsx uses UserMessageBubble, ReasoningRow, MarkdownText, RunningStatus, MessageIconActions and TurnUsagePanel. Missing factories fall back to plugin input and messages. Suggestions and evidence remain scoped. No main session, file, tool or other workbench is required. A new conversation or object resets the editor. Unmount cancels the request. Dimensions and standalone insights remain local demos.
+
+H089/H090 still return an empty catalog and reject generation in src/index.ts. Model identity reads only the selected option. Tests supply thinking, text, usage and terminal frames. Missing reasoning or usage produces no corresponding row. Raw reasoning blocks stay outside the display protocol. The older observations below are historical.
+
+On Windows with Node 24 run `pnpm.cmd exec vitest run packages/client/ui-chat/tests/scoped-turn.client.spec.tsx packages/client/ui-conversation/tests/scoped.client.spec.tsx`. With input and reasoning regressions, 240 desktop tests passed. The plugin passed 176 tests. Follow plugin docs/streaming-insights.md for both Electron runs. Set HR_CHAT_FIXTURE to packages/client/ui-chat/tests/scoped-electron.mjs for desktop source components with a simulated factory dispatcher, then unset it for standalone fallback. The native path covered 1720 light and 1280 dark, disclosure, two text updates, usage, scrolling, cancellation, reset, retry and object isolation. Packaged desktop, Web and Linux remain unverified. Retain both factories and offline route tests on upgrade.
+
+## Historical behavior in 0.1.40
 
 Employee and organization profiles have one composer each with context-sensitive suggestions, the current subject and a local model choice. They share the main input card styling, embedded conversation layout and send and stop icons. Suggestions can ask questions or change charts. Model identity comes from the selected catalog entry. Regular answers display streamed text. Professional assessments require full validation before display.
 

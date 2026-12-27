@@ -21,7 +21,7 @@ void test('F296 linked preview uses local delivery and respects explicit setting
     mkdirSync(dirname(gitDir), { recursive: true })
     execFileSync('git', ['init', '-q', '--separate-git-dir', gitDir, checkout], { env, windowsHide: true })
     const installer = join(checkout, 'dist', 'dce-super-harness', 'DCE SUPER HARNESS.exe')
-    for (const file of [join(server, 'src', 'server.ts'), join(data, 'hr-profile.duckdb'), python, key, installer]) {
+    for (const file of [join(server, 'src', 'server.ts'), join(data, 'engine', 'hr-data.duckdb'), join(data, 'engine', 'hr-profile.duckdb'), python, key, installer]) {
       mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, '')
     }

@@ -2,6 +2,8 @@
 
 English | [中文](portrait-ribbon.zh.md)
 
+1.0.27 · fe39746 · src/Organization.tsx observes the canvas and tabs. src/portrait.css fits the identity card. scripts/profile-height-check.mjs checks the six views and scrolling. Keep the collapsed chat and blue ribbon. · Insights uses both rows of ProfileRibbon. The first row carries navigation, traditional board and category selection. Command icons sit above their labels. src/reading-density.css removes the one-line data-reading=true override. Actions and permissions stay unchanged. Run scripts/check-ribbon.mjs for the 80 px command row, 1366, 760 and 360 px widths, keyboard navigation, both themes and no-op actions. See [Insights](portrait-insight.md). The earlier 1.0.11 override is retired.
+
 ## Implementation and upgrade
 
 Shared plugin 0.1.38 development commit 5a28979 precedes this desktop record. K197 mounts src/ProfileRibbon.tsx in the intelligent profile view of src/Organization.tsx. The initial tab matches the profile. Switching tabs preserves the person, organization, dimension and draft. Employee commands cover searches by tag, position, person and task, talent comparison, performance analysis and talent review. Organization commands cover workforce planning, staffing structure optimization, team assembly and workload diagnosis. All eleven commands use normal brightness without disabled styling or an unavailable tooltip. Hover highlights only the icon area. Clicks and keyboard activation perform no action and send no requests.

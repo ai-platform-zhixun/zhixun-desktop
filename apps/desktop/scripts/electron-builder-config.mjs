@@ -5,7 +5,7 @@ import { X509Certificate } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dump, load } from 'js-yaml'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { join, relative, sep } from 'node:path'
+import { isAbsolute, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -89,6 +89,10 @@ export function createElectronBuilderConfig(
   const buildPaths = desktopTargetBuildPaths(resolveDesktopBuildTarget(env, hostPlatform, hostArch), env)
   const edition = pilot !== undefined && resolvedPlatform === 'win32' && env.DSH_DESKTOP_PLUGINS_MANIFEST !== undefined
     ? JSON.parse(readFileSync(env.DSH_DESKTOP_PLUGINS_MANIFEST, 'utf8')).edition : undefined
+  const hrPayload = env.DSH_DESKTOP_HR_LOCAL_PAYLOAD
+  if (hrPayload !== undefined && (!unsigned || resolvedArch !== 'x64' || edition !== 'integrated-preview' || !isAbsolute(hrPayload))) {
+    throw new Error('The local HR data payload requires an unsigned Windows x64 integrated preview and an absolute path')
+  }
   const basicOffice = edition === 'basic-office'
   // The local preview uses the same readers but keeps the host's configured models.
   const previewReaders = unsigned && (edition === 'integrated-preview' || edition === 'frozen-development')
@@ -220,6 +224,7 @@ export function createElectronBuilderConfig(
     asarUnpack: unpack,
     extraResources: [
       { from: buildPaths.runtime, to: 'runtime' },
+      ...(hrPayload === undefined ? [] : [{ from: hrPayload, to: 'zhixun-hr-profile' }]),
       ...(basicOffice || previewReaders ? officeReaderResources() : []),
       ...(officeFonts ? [officeFonts] : []),
       ...(pilot === undefined ? [] : [{
@@ -332,7 +337,8 @@ export function createElectronBuilderConfig(
     },
     nsis: {
       ...(pilotAssets === undefined ? {} : { installerIcon: windowsIcon, uninstallerIcon: windowsIcon }),
-      uninstallDisplayName: '${productName}',
+      uninstallDisplayName: hrPayload === undefined ? '${productName}' : 'DCE SUPER HARNESS 人力画像离线版',
+      ...(hrPayload === undefined ? {} : { shortcutName: 'DCE SUPER HARNESS 人力画像离线版' }),
       installerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
       uninstallerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
       include: fileURLToPath(new URL('./installer.nsh', import.meta.url)),

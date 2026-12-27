@@ -1,5 +1,21 @@
 # P15 · Windows 九维画像打包
 
+P15 · K197 F305 · 1.0.27 · fe39746。先验证普通包和头像包，再同步 scripts/zhixun-hr-preview.json。综合包和默认程序分别运行 HR_LAYOUT=profile-height。与上次一致的预览入口、隔离数据及权限。
+
+P15 · K197 K199 K200 K201 F305 · 2026-12-27。先从公共插件 1.0.26 · a70371f 构建两包，核对 scripts/zhixun-hr-preview.json 和九维资源后打 Windows 综合预览。普通包 SHA-256 `1ef809eb7eca42f9b210f4397e060d0c00d0a6c32bd30382a465a2772049f4fa`，1.0.26-portraits.5 为 `2823ca4ff50622ebe2fe363d84b7bc3eac07d2db0fbb7deffabd6e532d89789d`。复验[收起对话与配色](portrait-insight.zh.md)。本地开发预览，保留原数据与可用回退包。
+
+P15 · K197 K199 K200 F305 · 2026-12-27。先构建公共插件 1.0.25 · 540b185 的普通包和头像包。核对 scripts/zhixun-hr-preview.json 的九维视图、脚本与包摘要，再打 Windows 综合包并复验[轮岗和生成反馈](portrait-insight.zh.md)。普通包 SHA-256 为 `dd4cafbb428043c6b523c690f045e0ae827fedaab067410c0643a7f108d69711`，1.0.25-portraits.5 为 `024d4ad0dc83a2c86fd19260631479fe700b94e8f4476e58642f361ab395911d`。仅限本机开发预览。跳过未通过摘要核对的候选，保留既有数据和已验收的回退版。
+
+P15 · K200 K197 F305 · [360评价与九维解读](portrait-insight.zh.md) · 公共插件 76136b2。scripts/zhixun-hr-preview.json 固定第三维名称、hr-competency 的技能及案例、普通包和头像包。综合预览使用头像版。沿用本地只读数据，不上传本地人员及评分样本文件。
+
+1.0.24 · `064b6c6be3bb4190623f8c620615eeeda0770648ad754a3c0b1ea3b60bae0560` · 1.0.24-portraits.5 · `c080ef1d08ad25c8a8481fdc100f0526e7b9194c9e0729e0f481a1a3084dbc65`
+
+P15 · K200 K197 F305 · [部门与人员九维联动](portrait-insight.zh.md) · 2026-12-27。按公共插件 cf74f8b 核对 1.0.23 与 1.0.23-portraits.5，scripts/zhixun-hr-preview.json 固定双包和前后端摘要。Windows RC2 综合预览装配头像版。维持 K201 及双库边界。对照 1.0.16 的两档原图顺序，复验组织构成至个人贡献的路径。摘要不符则中止替换。状态见[开发预览](windows-development.zh.md)。
+
+P15 · K200 K197 F305 · [领导视角与扫读配色](portrait-insight.zh.md) · 2026-12-27。公共插件 45afd2f 接续 1.0.21 的 K201 共享来源。先核对 1.0.22 和 1.0.22-portraits.5，再按 scripts/zhixun-hr-preview.json 固定来源与文件摘要，综合预览只装配头像包。标签条件、双库与宿主权限保持原值。按原序复验两档图表和贡献表改名。若摘要不符，保留已验程序并中止替换。整机状态见[开发预览](windows-development.zh.md)。
+
+P15 · [分析引擎](portrait-local-data.zh.md) · 2026-12-27。K201 · 642ddc6 · P15 F305 Windows RC2 综合预览用 1.0.21-portraits.5 替换 1.0.20，保留双库与预览数据。数据源管理配置差旅与财务样例，跨标签复用字段。 先构建插件 642ddc6，再按 scripts/zhixun-hr-preview.json 固定通用及头像包。候选 integrated-olY02E 与快捷方式运行同一成品。核对八项预装、P05 禁装、办公首页和智询标识。启动菜单选 1，创建高负荷团队差旅复核，复核两个组织，执行任务 #72，查看两条洞察并回查生成任务和引用系统。233 项插件和 29 项预览测试通过。退出后两个临时程序目录释放。SHA256 19db50de2514dc9504190953612a264874037540623304f9c062943c324f34e1。本地样例，不调用真实 MCP，未发布。
+
 [English](portrait-pack.md) | 中文
 
 ## 需求评审
@@ -30,3 +46,5 @@ F304、F305 复用综合清单与独立交付目录。K197、K198 按已验收�
 ## Windows 验收
 
 2026-12-25 · 基于桌面 main f56b701f0 的独立 Windows x64 检出 bdf6c0da6。公共插件 80ec4ff。常规根命令生成 8 个插件的候选，11 项构建检查通过，成品 SHA256 为 `a203c6ab5c04b1de509034946ce50bc77b5535c5723639211914554d4938d0de`。核验实际封装版本、程序摘要、21 份资源和退役插件禁装。启动隔离预览，核对智询标识与 Office 三个首页，组织及员工双概览和九个维度的精简及全面版各切换两个视角，共 44 种组合。解读区、6 张部门照片、部门工时比较及返回花名册通过。无照片路径另验 8 项装配清单，未重复整机打包。构建主机 Node 24.22.2 有引擎版本警告，包内运行时 24.22.3。保留桌面原程序与数据。未复核业务数据、在线模型及 Linux，未发布。
+
+[0.1.49 本地数据文件](portrait-local-data.zh.md)作为后续综合候选的输入。默认入口从公共插件 data 目录读取，归档只收录目录说明。

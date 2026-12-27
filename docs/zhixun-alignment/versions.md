@@ -4,6 +4,24 @@ P15 · K199 F305 · [Native portrait chat](portrait-chat.md) · 1.0.2-portraits.
 
 P15 · F315 K199 H089 H090 H092 · [Native chat and local demo](portrait-chat.md) · 1.0.1-portraits.5 · 4854d9a · Windows RC2 integrated preview uses a local demo with separate history per subject. No model switch, inference or usage. Unreleased.
 
+P15 · K201 · 6f17bf0 standalone 1.0.2 preview verifies the complete dictionary and coverage on 29 tables and 239 columns. No preload or release change.
+
+P15 · K201 · 49540d8 starts with sources and reuses saved field meanings for local prompt drafts. Standalone plugin 1.0.0 preview, desktop RC2 package unchanged.
+
+P15 · K201 · fbb769e · 1.0.0 unified tag editor passed standalone Windows preview. No package or release.
+
+P15 · K201 · 047addd · 1.0.0 six tag types and pinned references passed standalone Windows preview. No package or release.
+
+P15 · K201 · 76431be · 1.0.0 standalone development preview reduces engine navigation. Preinstall unchanged.
+
+P15 · K201 · a1d1bed · 1.0.0 source only. Tag groups, counts and inline inspection passed in standalone Windows Electron. Preinstall and release unchanged.
+
+P15 · K201 · ef1b785 · Tag management and four-step workflow verified in standalone Windows Electron on the 1.0.0 source baseline.
+
+P15 · K201 · aa2adf8 · Windows standalone preview removes badges and small print. Version and preinstall unchanged.
+
+P15 · K201 · [Analysis engine](portrait-local-data.md) · fa335c0 · 1.0.0 source baseline, standalone Windows checks. No change to preinstall or release.
+
 P15 · K200 · [Cross-dimension summaries and evidence](portrait-insight.md) · 0.1.48 · 27408ab · Desktop main and Windows integrated preview candidate for six demo profiles.
 
 P15 · K200 · [Attention and workload direction](portrait-insight.md) · 0.1.47 · 703d339 · Windows Electron development preview. Checked organization, employees and dimension chart groups in both themes.
