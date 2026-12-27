@@ -2,7 +2,11 @@
 
 English | [中文](portrait-insight.zh.md)
 
-## K200 and K197 · 1.0.22 · 45afd2f · Home and nine boards
+## K200 and K197 · 1.0.23 · cf74f8b · Home and nine boards
+
+Version 1.0.23 opens directly from the organization tree or roster. For the designated V1.3 snapshot, the unit and department pair identifies 88 named departments under seven units. The 23 staff without departments count in their units. Compare sex, party membership and graduate degrees by count or share and open a child organization. Party figures are independent simulated organization totals including probationary members. No membership record is assigned to an employee. Sex and membership describe composition only. The roster places 16 of 52 people in IT Department II under 40. Monthly and three-month workload measures remain distinct.
+
+The first 20 employees in default roster order have distinct tasks, roles, progress and contributions. Follow 14 trading and six HR tasks from organizational capability to individual achievements by employee key. Trial, ongoing and finished work remain separate. Home normally shows up to six core tags and retains every warning. Dimension details add grounded labels with facts, rules and sources. The business database remains read-only. Other snapshots and filtered views keep prior readings. See plugins/zx-hr-profile/docs/insight-page.md and scripts/scope-links-check.mjs in the plugin repository.
 
 Home, boards, evidence, questions and reports explain responsibility, results and pending decisions to managers. Gao Fan coordinates business checks while the recovery group handles switching. Lin Jianing’s prior assessments are kept separate from current team delivery. Two contribution tables show the employee name without changing source text. Operator-owned actions stay intact. Key values use #103d60 in light mode and #dcefff in dark mode. Body text uses #415065 and #c6d1dd. Actions, charts and tags retain their meanings. The board comparison maps only the old personal contribution title to its third-person equivalent.
 
