@@ -2,6 +2,8 @@
 
 English | [中文](portrait-insight.zh.md)
 
+K199 K200 · 1.0.29 · 89321c0 · [Chat prompts](portrait-chat.md) default to open only for empty chats. A new question resets manual expansion. In-page prompts, evidence and insight text remain unchanged.
+
 ## K197 K200 K201 · 1.0.28 · 46f476b · Management insights
 
 Compare time in post with group tenure, rotations with retirement, adoption with awards and sustained workload with staff share. Of 66 HQ employees new to their role within three years, 35 have at least three years of group service. Department and employee briefs connect delivery outcomes with role and coverage. Calculations open through evidence links.

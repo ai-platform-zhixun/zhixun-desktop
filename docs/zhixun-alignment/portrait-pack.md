@@ -1,5 +1,7 @@
 # P15 · Windows packaging for nine HR dimensions
 
+P15 K199 K200 F305 · 1.0.29 · 89321c0. Pin basic and portrait archives in scripts/zhixun-hr-preview.json after building both. Verify independently before executive and profile-height on candidate and default Windows previews. Retain the RC2 entry and local data.
+
 P15 · K197 K200 K201 F305 · 1.0.28 · 46f476b. Build basic and portraits.5 packages, then pin versions, Competencies and checksums in scripts/zhixun-hr-preview.json. Test independently and run executive and profile-height on candidate and default RC2. Preserve shortcut and local-data.
 
 P15 · K197 F305 · 1.0.27 · fe39746. Verify both archives before updating scripts/zhixun-hr-preview.json. Run HR_LAYOUT=profile-height on the candidate and default builds. Launcher, data isolation and permissions remain unchanged.

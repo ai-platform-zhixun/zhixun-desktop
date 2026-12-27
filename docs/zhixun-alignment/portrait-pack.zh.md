@@ -1,5 +1,7 @@
 # P15 · Windows 九维画像打包
 
+P15 K199 K200 F305 · 1.0.29 · 89321c0。普通包和头像包分别构建，再由 scripts/zhixun-hr-preview.json 锁定。先验独立插件，Windows 综合候选与默认程序运行 executive 和 profile-height。沿用 RC2 入口和独立预览数据。
+
 P15 · K197 K200 K201 F305 · 1.0.28 · 46f476b。保留 RC2 开发基线，先构建普通版和 portraits.5，再由 scripts/zhixun-hr-preview.json 锁定版本、能力素质页签和摘要。独立插件先验，综合候选包与默认程序分别运行 executive 与 profile-height。保留原快捷方式及 local-data。
 
 P15 · K197 F305 · 1.0.27 · fe39746。先验证普通包和头像包，再同步 scripts/zhixun-hr-preview.json。综合包和默认程序分别运行 HR_LAYOUT=profile-height。与上次一致的预览入口、隔离数据及权限。
