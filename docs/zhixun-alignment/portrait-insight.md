@@ -1,5 +1,15 @@
 # People Insights · Standalone insights
 
+P15 / K200 / K197 · 2bbf8c5 · 1.0.10 reduces vertical scrolling in profiles
+
+2026-12-27. Organization and employee profiles retain the existing entries and open at full depth. Keep assessments, tags, figures, charts, avatars, evidence and report generation. Consolidate repeated title rows and place reading controls alongside the assessment. Wide layouts show section titles, tags and actions together, with the skill radar beside the task records. Jump to dimensions, findings or follow-up questions without changing depth. Return to the top from the footer. The original tabs still open detailed analysis.
+
+`src/Organization.tsx` identifies insights and designated profile details. K197 keeps `src/ProfileRibbon.tsx`. The styles in `src/reading-density.css` put commands beside category tabs at wide widths and wrap them in narrow windows. `src/LeaderBrief.tsx` accounts for the toolbar height and moves focus. Preserve the 1.0.9 data, permissions, model settings, theme and behavior outside the reading area. Documentation f216b49. Upgrade the shared plugin and verify both F305 archives. Retain the preceding integrated preview for rollback.
+
+Use Node 24.22.2 and run npm.cmd run build, npm.cmd run typecheck and npm.cmd test. Follow the procedure below with HR_LAYOUT set to executive, basis, ribbon, insight and dimension-insights. An independent Electron window requested at 1440 × 900 reported 1442 × 901. Measure the main pane's scrollHeight minus clientHeight in CSS pixels with all sections open. From 1.0.9 to this version the group changed from 2425 to 1301, IT Department II from 2111 to 1169 and Gao Fan from 1642 to 649. The ribbon changed from 119 to 38. Check in-page navigation, return, charts, wrapping and keyboard access. Windows development preview only. Unreleased.
+
+### 1.0.9 history
+
 P15 / K200 · d853c2b · 1.0.9 reporting period and evidence across nine dimensions
 
 2026-12-27. Open profiles through the existing organization selector, department roster or employee directory. Full reports open first. Structure and staffing share a row for the group and IT Department II. Capability and work allocation follow. Employee profiles include an avatar, name, organization, role, grade and entry date. Assessment lines, tags and charts lead to the relevant evidence. Retain narrow layouts, dark mode, shorter readings, individual sections, questions, reports and return navigation. Both depths use the same findings and show the reporting date. Monthly values stay on one line. Each skill axis is linked to an individual task and role.

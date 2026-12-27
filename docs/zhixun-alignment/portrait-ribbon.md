@@ -2,6 +2,8 @@
 
 English | [中文](portrait-ribbon.zh.md)
 
+For the 1.0.10 reading area see [K200 insights](portrait-insight.md). Commit 2bbf8c5 uses data-reading for one row on wide screens and wrapping at narrow widths. The previous fixed 80-pixel height remains outside this area. Categories, buttons, permissions and click behavior are unchanged.
+
 ## Implementation and upgrade
 
 Shared plugin 0.1.38 development commit 5a28979 precedes this desktop record. K197 mounts src/ProfileRibbon.tsx in the intelligent profile view of src/Organization.tsx. The initial tab matches the profile. Switching tabs preserves the person, organization, dimension and draft. Employee commands cover searches by tag, position, person and task, talent comparison, performance analysis and talent review. Organization commands cover workforce planning, staffing structure optimization, team assembly and workload diagnosis. All eleven commands use normal brightness without disabled styling or an unavailable tooltip. Hover highlights only the icon area. Clicks and keyboard activation perform no action and send no requests.
