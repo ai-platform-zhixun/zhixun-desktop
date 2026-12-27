@@ -1,5 +1,7 @@
 # Windows desktop development preview
 
+P15 · [Analysis engine](portrait-local-data.md) · 2026-12-27. K201 · 07153bd · Demo tags filter by meaning. Results show text and color when conditions match. Existing jobs keep their rules. Verified 17 scenarios on Windows Electron and offline Edge and Chrome, plus 204 plugin tests. Edge covered all 15 tags and 15 scoped copies. Source and offline file only.
+
 P15 · [Analysis engine](portrait-local-data.md) · 2026-12-27. K201 · 98cefb2 · The compact demo isolates drafts and schedules by tag, shows evidence before publication and filters insights by job. Verified 14 scenarios on Windows Electron and offline Edge and Chrome, plus 202 plugin tests. Edge covered all 15 tags and 15 scoped copies. Source and offline file only.
 
 P15 · [Analysis engine](portrait-local-data.md) · 2026-12-27. K201 · f14cf0f · The demo offers scheduled or manual refresh. The directory, details and jobs reflect the selection without running a scheduler. Verified 12 scenarios on Windows Electron and offline Edge and Chrome, plus 198 plugin tests. Source and offline file only. Combined preview stays on 2fbfd47. No release.
