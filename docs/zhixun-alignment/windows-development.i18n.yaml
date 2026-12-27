@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/windows-development.md
 /windows-desktop-development-preview:
-  en: 737c06d83cf169e1
-  zh: 288266595c92969d
+  en: d878fa4705e5451d
+  zh: 2f6776fdb7d50436
 /windows-desktop-development-preview/assembly-and-acceptance:
   en: 7620e0126c97d940
   zh: 2b0653729b90fabe

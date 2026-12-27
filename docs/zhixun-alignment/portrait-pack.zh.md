@@ -1,5 +1,7 @@
 # P15 · Windows 九维画像打包
 
+P15 · K197 K199 K200 K201 F305 · 2026-12-27。先从公共插件 1.0.26 · a70371f 构建两包，核对 scripts/zhixun-hr-preview.json 和九维资源后打 Windows 综合预览。普通包 SHA-256 `1ef809eb7eca42f9b210f4397e060d0c00d0a6c32bd30382a465a2772049f4fa`，1.0.26-portraits.5 为 `2823ca4ff50622ebe2fe363d84b7bc3eac07d2db0fbb7deffabd6e532d89789d`。复验[收起对话与配色](portrait-insight.zh.md)。本地开发预览，保留原数据与可用回退包。
+
 P15 · K197 K199 K200 F305 · 2026-12-27。先构建公共插件 1.0.25 · 540b185 的普通包和头像包。核对 scripts/zhixun-hr-preview.json 的九维视图、脚本与包摘要，再打 Windows 综合包并复验[轮岗和生成反馈](portrait-insight.zh.md)。普通包 SHA-256 为 `dd4cafbb428043c6b523c690f045e0ae827fedaab067410c0643a7f108d69711`，1.0.25-portraits.5 为 `024d4ad0dc83a2c86fd19260631479fe700b94e8f4476e58642f361ab395911d`。仅限本机开发预览。跳过未通过摘要核对的候选，保留既有数据和已验收的回退版。
 
 P15 · K200 K197 F305 · [360评价与九维解读](portrait-insight.zh.md) · 公共插件 76136b2。scripts/zhixun-hr-preview.json 固定第三维名称、hr-competency 的技能及案例、普通包和头像包。综合预览使用头像版。沿用本地只读数据，不上传本地人员及评分样本文件。

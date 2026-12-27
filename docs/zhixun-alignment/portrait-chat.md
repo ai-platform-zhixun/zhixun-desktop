@@ -2,6 +2,12 @@
 
 English | [中文](portrait-chat.zh.md)
 
+## K199, K197, K200 · 1.0.26 · a70371f · 2026-12-27
+
+This replaces the wide-screen default from 1.0.11. src/InsightPage.tsx starts closed and resizing cannot force it open. Explicit actions and prompts open chat. Reporting temporarily hides it. Assistants in src/Organization.tsx and src/Workbench.tsx start closed too. A new subject resets visibility. Reopening chat on the same subject resumes the conversation. Keep progress, stop, retry, host factories, local fallback and model permissions.
+
+Use scripts/conversation-demo.mjs for native input and scope isolation. Use scripts/check-ribbon.mjs for draft retention. Earlier defaults below are historical.
+
 ## K199 · K200 · 1.0.25 · 540b185 · 2026-12-27
 
 Rotation questions use the current organization or employee in the local preview. src/InsightPage.tsx and src/PortraitConversation.tsx show immediate progress and progressive answers. Stopped replies support retry. Changing subject or closing clears pending display tasks. Fixture replies need no external model. The session factory, permissions and local input fallback remain unchanged. scripts/rotation-check.mjs checks cancellation, retry, answers and report dates. See [insights](portrait-insight.md).

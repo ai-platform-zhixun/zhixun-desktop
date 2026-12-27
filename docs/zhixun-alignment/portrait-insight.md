@@ -2,6 +2,14 @@
 
 English | [中文](portrait-insight.zh.md)
 
+## K200, K197, K199, K201 · 1.0.26 · a70371f · Reading and colors
+
+On 2026-12-27 organization, employee and detail views began using the full width on entry. This replaces the wide-window auto-open behavior of 1.0.11. Open chat, ask a question or select a suggested prompt to reveal the panel. Report and regenerate remain available. Changing subject starts closed. Leaving report mode restores the prior choice. See [scoped chat](portrait-chat.md).
+
+src/views.css uses workbench blue #1859bb for primary actions. Links use blueText and #8ebaff on dark dashboards. src/leader.css and src/reading-density.css keep navy figures and blue trends, with orange accents from the Zhixun mark. This extends to the welcome page, directory, charts, organization and result icons in the analysis engine. Fact, positive, attention and alert cues, rotation data, 360 feedback and permissions are unchanged.
+
+Check opening, dismissal, themes, reporting and resizing with scripts/executive-check.mjs. Check drill-downs with scripts/rotation-check.mjs and all nine dashboard paths with scripts/basis-check.mjs.
+
 ## K200, K197, K199 · 1.0.25 · 540b185 · Rotation drill-downs and feedback
 
 On 2026-12-27 the People Insights requirements review and shared plugin docs/insight-page.md added staffing handovers and individual rotation history. Both reading depths and the original charts remain available. Open the rotation schedule from a group or unit, drill into a department and filter for the first quarter or missing successors. The employee experience view shows recorded moves, planned dates, destination and handover. Missing details stay unspecified.

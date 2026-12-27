@@ -2,6 +2,12 @@
 
 [English](portrait-chat.md) | 中文
 
+## K199、K197、K200 · 1.0.26 · a70371f · 2026-12-27
+
+本版替代 1.0.11 的宽窗默认展开规则。src/InsightPage.tsx 从关闭状态开始，不根据宽度自动打开。主动展开和追问打开会话。汇报模式临时隐藏面板。src/Organization.tsx 与 src/Workbench.tsx 中的维度助手也默认收起。切换对象重置面板，同一对象内收起后再打开可以继续对话。保留生成反馈、停止、重试、宿主会话工厂和本地回退，模型权限不变。
+
+验收用 scripts/conversation-demo.mjs 验证原生输入和跨对象隔离，scripts/check-ribbon.mjs 验证收起展开保留输入。旧版描述只供追溯。
+
 ## K199 · K200 · 1.0.25 · 540b185 · 2026-12-27
 
 本地预览的轮岗追问沿用当前组织或员工上下文。src/InsightPage.tsx 与 src/PortraitConversation.tsx 立即显示智能生成进度，分段显示回答，停止后允许重试。更换对象或关闭后取消未完成的显示任务。静态轮岗问答不调用外部模型，现有会话工厂、权限、输入框回退路径不变。scripts/rotation-check.mjs 核对生成时停止、重试、答案和汇报日期。联动见[智询洞察](portrait-insight.zh.md)。
