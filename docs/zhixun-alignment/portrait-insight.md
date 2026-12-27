@@ -2,6 +2,12 @@
 
 English | [中文](portrait-insight.zh.md)
 
+K200 K201 · 1.0.31 · bd26f4b. Group assignments by employee and state. Pair planned rotations with handovers. Separate annual reviews and recent work. Require ten valid days per employee and month for load comparisons. Labels, details, questions and reports share the selected scope.
+
+src/scope-insights.ts uses assignmentProgress for the latest assignment per staff key. In Trading, eleven people completed work or had results adopted, two are in trial and one is in progress. IT II opens the continuous hours record for three employees even when destinations are present. src/reading-basis.ts isolates evidence on each visit. src/executive-reading.ts requires a scenario ID for a fixed report.
+
+K200 K201 · 1.0.31. tests/insight-consistency.test.mjs checks status, sparse months, repeated visits and namesakes. scripts/scope-links-check.mjs follows three pending assignments out of fourteen and checks the filter on return. scripts/roster-ui-check.mjs verifies rating evidence and reports.
+
 K200 K201 · 1.0.30 · b7e13a2. Fixed V1.3 covers 372 headquarters employees and 402 at Feichuang. Keep 27 original cases and link 747 new work items to job-specific achievements, reviews, five dimensions and follow-ups. No persistent writes, rotation changes or extra group priorities.
 
 Supersedes the original first twenty plus seven limit. Ten employees without a department stay in Feichuang without reassignment. Personal work stays distinct from group priorities. Show subordinate reviews only for team leads, preserve annual history and never invent a first rating. For a short first month with fewer than ten recorded workdays, show hours without ranking. Of 1,521 school histories, 472 meet the selected institution criterion (31.0%).
