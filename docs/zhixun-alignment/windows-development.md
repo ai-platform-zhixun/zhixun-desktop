@@ -1,5 +1,7 @@
 # Windows desktop development preview
 
+P15 · [Analysis engine](portrait-local-data.md) · 2026-12-27. K201 · 7a58bc4 · The gallery groups 117 tags under four organization and five employee dimensions. It separates 36 field definitions. Search by wording or subject, review evidence and reuse a tag. Verified 34 scenarios on Windows Electron and offline Edge and Chrome, plus 225 plugin tests. Tests checked 134 subject and label pairs at both reading depths. Source and offline file only.
+
 P15 · [Analysis engine](portrait-local-data.md) · 2026-12-27. K201 · 8e2dfbc · The tag gallery groups tags across five dimensions. Build a condition from a base tag, review and run locally, then trace its batch. Verified 31 scenarios on Windows Electron and offline Edge and Chrome, plus 222 plugin tests. Edge covered all 15 tags and 15 scoped copies. Source and offline file only.
 
 P15 · [Analysis engine](portrait-local-data.md) · 2026-12-27. K201 · c3b8814 · Insight results filter by organization and employee, group identical findings and trace evidence, prompts, versions and completed local batches back to the generating task. Verified 27 scenarios on Windows Electron and offline Edge and Chrome, plus 217 plugin tests. All 77 records were checked in a narrow window. Edge covered all 15 tags and 15 scoped copies. Source and offline file only.
