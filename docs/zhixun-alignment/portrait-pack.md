@@ -1,5 +1,7 @@
 # P15 · Windows packaging for nine HR dimensions
 
+P15 · K197 K199 K200 F305 · 2026-12-27. Build both shared plugin archives from 1.0.25 · 540b185 first. Verify nine views, scripts and digests against scripts/zhixun-hr-preview.json before the combined Windows build. Retest [rotations and progress](portrait-insight.md). Basic SHA-256 `dd4cafbb428043c6b523c690f045e0ae827fedaab067410c0643a7f108d69711`, 1.0.25-portraits.5 `024d4ad0dc83a2c86fd19260631479fe700b94e8f4476e58642f361ab395911d`. Local development only. Skip mismatched candidates and keep existing data and the accepted fallback.
+
 P15 · K200 K197 F305 · [360 feedback and nine dimensions](portrait-insight.md) · Plugin 76136b2. scripts/zhixun-hr-preview.json pins the new dimension name, hr-competency guide and examples, ordinary and portrait builds. Integrated preview uses the portrait build. Existing local data stays read-only and outside Git.
 
 1.0.24 · `064b6c6be3bb4190623f8c620615eeeda0770648ad754a3c0b1ea3b60bae0560` · 1.0.24-portraits.5 · `c080ef1d08ad25c8a8481fdc100f0526e7b9194c9e0729e0f481a1a3084dbc65`

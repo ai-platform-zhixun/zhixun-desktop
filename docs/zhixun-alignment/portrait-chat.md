@@ -2,6 +2,10 @@
 
 English | [中文](portrait-chat.zh.md)
 
+## K199 · K200 · 1.0.25 · 540b185 · 2026-12-27
+
+Rotation questions use the current organization or employee in the local preview. src/InsightPage.tsx and src/PortraitConversation.tsx show immediate progress and progressive answers. Stopped replies support retry. Changing subject or closing clears pending display tasks. Fixture replies need no external model. The session factory, permissions and local input fallback remain unchanged. scripts/rotation-check.mjs checks cancellation, retry, answers and report dates. See [insights](portrait-insight.md).
+
 ## 1.0.11 · K200 · be52dbf
 
 Wide organization and employee insight pages open the native conversation on the left. Users may collapse or reopen it, start a new conversation or ask from the footer. Narrow windows start collapsed. Presentation temporarily hides chat. InsightPage.tsx and LeaderBrief.tsx share PortraitConversation and the workbench mark. H092 is unchanged. Questions stay with the selected profile and switching profiles releases the conversation. No additional permissions, persistence or model calls. See [Insights](portrait-insight.md).

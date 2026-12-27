@@ -2,7 +2,7 @@
 
 English | [中文](portrait-ribbon.zh.md)
 
-1.0.24 · 76136b2 · Insights uses both rows of ProfileRibbon. The first row carries navigation, traditional board and category selection. Command icons sit above their labels. src/reading-density.css removes the one-line data-reading=true override. Actions and permissions stay unchanged. Run scripts/check-ribbon.mjs for the 80 px command row, 1366, 760 and 360 px widths, keyboard navigation, both themes and no-op actions. See [Insights](portrait-insight.md). The earlier 1.0.11 override is retired.
+1.0.25 · 540b185 · Insights uses both rows of ProfileRibbon. The first row carries navigation, traditional board and category selection. Command icons sit above their labels. src/reading-density.css removes the one-line data-reading=true override. Actions and permissions stay unchanged. Run scripts/check-ribbon.mjs for the 80 px command row, 1366, 760 and 360 px widths, keyboard navigation, both themes and no-op actions. See [Insights](portrait-insight.md). The earlier 1.0.11 override is retired.
 
 ## Implementation and upgrade
 

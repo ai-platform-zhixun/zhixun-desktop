@@ -2,6 +2,10 @@
 
 [English](portrait-chat.md) | 中文
 
+## K199 · K200 · 1.0.25 · 540b185 · 2026-12-27
+
+本地预览的轮岗追问沿用当前组织或员工上下文。src/InsightPage.tsx 与 src/PortraitConversation.tsx 立即显示智能生成进度，分段显示回答，停止后允许重试。更换对象或关闭后取消未完成的显示任务。静态轮岗问答不调用外部模型，现有会话工厂、权限、输入框回退路径不变。scripts/rotation-check.mjs 核对生成时停止、重试、答案和汇报日期。联动见[智询洞察](portrait-insight.zh.md)。
+
 ## 1.0.11 · K200 · be52dbf
 
 组织或员工进入智询洞察后，宽窗左侧直接提供原生对话栏。可收起、重新打开、新建对话、从页尾追问。窄窗默认收起。汇报模式暂时隐藏对话。InsightPage.tsx 和 LeaderBrief.tsx 共用 PortraitConversation，标题复用智询标识。沿用 H092，输入与建议问题使用当前画像范围，切换对象释放当前会话。未增加权限、持久化或模型调用。复验见 [智询洞察](portrait-insight.zh.md)。

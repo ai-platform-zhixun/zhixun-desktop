@@ -2,6 +2,14 @@
 
 English | [中文](portrait-insight.zh.md)
 
+## K200, K197, K199 · 1.0.25 · 540b185 · Rotation drill-downs and feedback
+
+On 2026-12-27 the People Insights requirements review and shared plugin docs/insight-page.md added staffing handovers and individual rotation history. Both reading depths and the original charts remain available. Open the rotation schedule from a group or unit, drill into a department and filter for the first quarter or missing successors. The employee experience view shows recorded moves, planned dates, destination and handover. Missing details stay unspecified.
+
+The fixed V1.3 local cohort has five employees with seven effective changes. Plans cover 135 people through 2027, including 37 in Q1. Of those, 107 have successors and 28 are pending. Four also approach retirement. Technology II has three planned changes. Early exchange is separate, and the March 1 recovery validation assignment lacks an outgoing role successor. Trading has one effective and two planned changes. runtime/portrait_source.py creates a temporary table and runtime/profile_queries.py limits results to the active scope. Group and unit rows omit names and IDs. Department and individual views expose only scoped records. Other datasets and tag filters do not inherit fixture plans.
+
+src/rotation.ts and src/RotationPanel.tsx share summaries, tags, lists and reports. src/Loading.tsx indicates progress during evidence viewing, drill-downs, drafts, chat and reports. Closing or changing scope releases pending content. Local filters, back, cancel and editing respond immediately. No new plugin, network or permission dependencies. Check counts, cancellation, retry, themes and narrow windows with tests/rotation.test.mjs, tests/profile_coverage_test.py --ui-data, scripts/rotation-check.mjs and scripts/dimension-insight-check.mjs. See [chat](portrait-chat.md) and [packaging](portrait-pack.md).
+
 ## K200 and K197 · 1.0.24 · 76136b2 · Home and nine boards
 
 The third employee dimension is 360 feedback. Profile tags summarize findings. The radar compares six scores on a fixed scale and resets the role filter when switching employees. Changing depth or perspective keeps a single radar and the current role. Where group feedback exists the sample uses its group sizes. New employees see a shadowing review. The original skills, qualifications, courses and projects remain supporting records. All nine dimensions identify concrete changes and omit generic follow-up advice.
