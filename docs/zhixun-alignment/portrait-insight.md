@@ -1,5 +1,15 @@
 # People Insights · Standalone insights
 
+P15 / K200 · d853c2b · 1.0.9 reporting period and evidence across nine dimensions
+
+2026-12-27. Open profiles through the existing organization selector, department roster or employee directory. Full reports open first. Structure and staffing share a row for the group and IT Department II. Capability and work allocation follow. Employee profiles include an avatar, name, organization, role, grade and entry date. Assessment lines, tags and charts lead to the relevant evidence. Retain narrow layouts, dark mode, shorter readings, individual sections, questions, reports and return navigation. Both depths use the same findings and show the reporting date. Monthly values stay on one line. Each skill axis is linked to an individual task and role.
+
+This replaces the December evidence snapshot used in 1.0.8 for these nine subjects. On the designated V1.3 batch, `src/reading-basis.ts` binds the subject and November 30, 2026 cutoff to findings, monthly records, tags and topics. Compute utilization from effective hours and person-days. Check approved overtime, shifts and leave separately. Gao Fan logged 32, 35 and 38 approved hours in September through November. Li An has concentrated night shifts. Zhang Chen has a single recorded month. Use local portraits with illustrated fallbacks. Preserve source databases, permissions and original behavior for other subjects.
+
+`src/LeaderBrief.tsx`, `src/ReadingPanels.tsx`, `src/ReadingVisuals.tsx` and `src/reading-density.css` use the workbench theme. Upgrade shared plugin d853c2b first and verify the two F305 archive hashes. Retain the preceding integrated preview for rollback. With Node 24.22.2 run npm.cmd run typecheck, npm.cmd test and node scripts/verify-evidence.mjs. Set HR_LAYOUT to basis, executive, insight or dimension-insights with HR_LIVE=0 and run node scripts/portrait-electron.mjs. Check 43 dimension screens, 32 judgments, seven searches, tags and measurement rules, including isolation between people and incomplete periods. Verify real business data, Web and Linux separately.
+
+### 1.0.8 history
+
 P15 / K200 · 7f22884 · 1.0.8 opens insights for the selected subject.
 
 2026-12-27. Organization profiles open at the group. Choose headquarters and IT Department II in the existing picker, or follow the group project list. Open an employee from the department roster, an item requiring attention or directory search. Back retains the parent view and filters. This replaces the 1.0.7 demo selector and exit button. The four organization dimensions and five employee dimensions retain the same judgments at both depths. Expansion, questions, charts, trial scheduling, reports, evidence and topics remain available.

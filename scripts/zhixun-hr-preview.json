@@ -1,5 +1,5 @@
 {
-  "source": "7f22884b50d2a9b82720821919b283a4078abe1e",
+  "source": "d853c2bebaec8560d3398aa688b55acc48dc8530",
   "views": [
     "组织概览",
     "组织结构",
@@ -38,19 +38,19 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.8",
-    "sha256": "f4e5dfa648bac97930dfae6221fafb0016b79a7a5f8376b94d7e2b05db710f62",
+    "version": "1.0.9",
+    "sha256": "5055b575c15e813099af8a40cae5723ced0f8293ee5a8494e673ede225e604d2",
     "files": {
-      "dist/client.js": "2f16ee3f8db07b7970f2809f8ed37b7f45dd27766d6296a188979354c9efe9ea",
-      "dist/index.js": "22d773336f154b95095700dbeb55298d354a94b090e3b7bedba7aa14d6d62a78"
+      "dist/client.js": "0be00cf2e70ba6f4fc1d8c249a601acfc87f59d54324e4b18c4beebeefa5cd9a",
+      "dist/index.js": "258984f0a79f23d3eb3c3756f590d6f74bf5672355a255007a53239ec7cd33e2"
     }
   },
   "portraits": {
-    "version": "1.0.8-portraits.5",
-    "sha256": "e35e1ea6772103874a1d9b764459bab87a0e406f410c26bd1da435f626d3ced8",
+    "version": "1.0.9-portraits.5",
+    "sha256": "b70e5fc895332d09e6d52228ef2b7930361df603b261f2ca4c0eb5d87589a09b",
     "files": {
-      "dist/client.js": "44882cec04f9f7c7b35ca437e79db7e9e7c59a2a028184a86aab2d0c34646a7a",
-      "dist/index.js": "22d773336f154b95095700dbeb55298d354a94b090e3b7bedba7aa14d6d62a78"
+      "dist/client.js": "e498beae2c1aefb9a9f5c4266c3d9f93f34a6c0649f271cbbf0372a0b55a40de",
+      "dist/index.js": "258984f0a79f23d3eb3c3756f590d6f74bf5672355a255007a53239ec7cd33e2"
     }
   }
 }
