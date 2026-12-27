@@ -2,6 +2,14 @@
 
 English | [中文](portrait-insight.zh.md)
 
+## K197 K200 K201 · 1.0.28 · 46f476b · Management insights
+
+Compare time in post with group tenure, rotations with retirement, adoption with awards and sustained workload with staff share. Of 66 HQ employees new to their role within three years, 35 have at least three years of group service. Department and employee briefs connect delivery outcomes with role and coverage. Calculations open through evidence links.
+
+Competencies displays the three 360 groups together. Quote the supervisor and summarize peers and reports. Suppress small or absent groups. Only fill years between observations within a person and scheme in the fixed V1.3 fixture. Of 1,398 comparable employees, 558 had at least good results for three years including 51 consistently excellent.
+
+TravelMap links cities and rankings, purposes, visits and days across November and the year through November. The offline asset needs no other plugin, network or source edits. Keep the identity layout, collapsed chat and permissions. Run HR_LAYOUT=profile-height for four transitions, radar charts, map and card bounds and scripts/basis-check.mjs for detail routes. See verification.md for separate test and delivery status.
+
 ## K197 and K200 · 1.0.27 · fe39746 · Employee identity card
 
 The overview and five dimensions measure the scrollport and tabs in src/Organization.tsx. Leave 6 px below the tabs or the larger board margin. This replaces an 86 px sticky offset and a viewport cap of 240 px below window height. Observers disconnect on exit. src/portrait.css distributes spare space among fields and scrolls inside short cards. Canvases up to 780 px wide show the compact summary. src/boards.css exposes the same container query in employee detail views.
