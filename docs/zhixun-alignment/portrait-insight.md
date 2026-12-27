@@ -1,5 +1,15 @@
 # People Insights · Standalone insights
 
+P15 / K200 · 7f22884 · 1.0.8 opens insights for the selected subject.
+
+2026-12-27. Organization profiles open at the group. Choose headquarters and IT Department II in the existing picker, or follow the group project list. Open an employee from the department roster, an item requiring attention or directory search. Back retains the parent view and filters. This replaces the 1.0.7 demo selector and exit button. The four organization dimensions and five employee dimensions retain the same judgments at both depths. Expansion, questions, charts, trial scheduling, reports, evidence and topics remain available.
+
+After `runtime/read_profile.py` checks the simulation, `runtime/portrait_source.py` maps seven names, posts and work groups to existing employee numbers in a session table for the pinned release only. Totals remain 1,532 and 52. Business files, tags and other history stay unchanged. In `src/executive-reading.ts`, `selectedExample` resolves the November reading by release, hierarchy and headcount or employee affiliation. In `src/LeaderBrief.tsx`, a unique department roster match opens the employee by number. Ambiguous matches cannot open a different employee. Other subjects retain record-based analysis. Evidence and topics still use the December 19 snapshot. Do not reuse the mapping with production data.
+
+Update the shared plugin to 7f22884 before verifying both F305 archive variants and script digests. The preceding integrated build remains available for rollback without a database migration. K199, H089 through H092 and the host are unchanged. The workbench runs independently with existing permissions. See [verification](verification.md). Development only.
+
+### Historical 1.0.7 entry (superseded by 1.0.8)
+
 P15 / K200 · 680ba67 · 1.0.7 numbered assessments with four organization or five employee dimensions at either reading depth.
 
 2026-12-27. The overview shows the selected scope, characteristic tags, context and numbered judgments. Readers may collapse the dimensions, open one or expand all. Both depths preserve the same analysis. Expanded sections add figures, evidence and next steps. The original canvas remains under evidence and topics. Refresh, questions, drill-down, back and Esc in presentation mode remain available.
