@@ -2,6 +2,8 @@
 
 [English](portrait-chat.md) | 中文
 
+1.0.31 · bd26f4b · src/InsightPage.tsx 和 src/LeaderBrief.tsx 共用 scopeQuestions。优先展示当前对象有依据的分工、交接、绩效和负荷问题。生成时收起问题，点击可重新展开。
+
 1.0.30 · b7e13a2 · src/scope-insights.ts 的“这项工作下一步看什么？”与近期成果共用个人分工记录。 发问和再次提问仍按 K199 自动收起推荐问题。
 
 ## K199 K200 · 1.0.29 · 89321c0 · 推荐问题收放

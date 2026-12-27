@@ -1,5 +1,7 @@
 # P15 · Windows packaging for nine HR dimensions
 
+K200 K201 F305 · 1.0.31 · bd26f4b. scripts/zhixun-hr-preview.json pins both archives with portraits.5. Run scope-coverage and executive on the standalone plugin, then roster-sample on the candidate and default previews for five tabs, performance evidence, reporting and follow-up questions. Windows development only. Unreleased.
+
 K200 K201 · 1.0.30 · b7e13a2. F305 pins both archives, shipped files and guides in scripts/zhixun-hr-preview.json. HR_LAYOUT=roster-sample checks only two directory entries across five tabs in the standalone, candidate and default builds.
 
 P15 K199 K200 F305 · 1.0.29 · 89321c0. Pin basic and portrait archives in scripts/zhixun-hr-preview.json after building both. Verify independently before executive and profile-height on candidate and default Windows previews. Retain the RC2 entry and local data.

@@ -1,5 +1,7 @@
 # P15 · 人力画像本地文件
 
+K201 · 1.0.31 · bd26f4b · runtime/profile_queries.py 中 11 月个人高负荷改为有效工作日不少于 10 天且日均工时达到 8.5 小时。src/insight-workload.ts 用相同的出勤条件。tests/roster_sample_test.py 比对去重汇总并仅抽查 11 人。
+
 K200 K201 · 1.0.30 · b7e13a2 · runtime/portrait_source.py 仅对指定 V1.3 读取 runtime/roster_cases.py。补八份本科学历，原有一人的院校已有登记，集团净增七份院校记录。工号只在本机临时表中关联。个人事项在既定轮岗安排后补充，单独汇总，不加入正式任务登记，也不为缺部门人员指定部门。退出后临时表释放。见[员工画像](portrait-insight.zh.md)。
 
 K201 · 788a6de · 1.0.13 · 指定批次由 runtime/portrait_source.py 的 prepare_review_history 提供个人年度结果，runtime/standard_catalog.py 和 runtime/tag_workflow.py 对同一记录重新计算。原库及既有发布快照保留。 只为特定 V1.3 批次的二部七人设置演示履历、成绩、工作成果与分角色反馈。新入职者不带入本单位入职前成绩。岗位变动保留更早的集团履历。新计算的“三年考核优秀”要求三年完整且至少两次优秀，员工洞察中“连续三年优秀”要求三年均优秀。原始数据源统计仍按源文件。升级先构建插件，再更新 F305。python -B tests/portrait_source_test.py 和 python -B tests/tag_workflow_test.py 核对 43 份完整档案、5 名连续优秀以及全范围重新计算 172 人命中、251 人缺资料。见[员工洞察](portrait-insight.zh.md)。

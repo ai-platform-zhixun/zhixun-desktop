@@ -1,5 +1,7 @@
 # P15 · Windows 九维画像打包
 
+K200 K201 F305 · 1.0.31 · bd26f4b · scripts/zhixun-hr-preview.json 同步两包，沿用 portraits.5。独立插件用 HR_LAYOUT=scope-coverage 和 executive，综合候选与默认程序用 roster-sample 检查两名员工的五维、绩效依据、生成汇报和追问。Windows 开发预览，未发布。
+
 K200 K201 · 1.0.30 · b7e13a2 · F305 · 普通包和头像包分别离线构建，scripts/zhixun-hr-preview.json 固定版本、前后端和参考资料。独立插件、候选和默认预览采用 HR_LAYOUT=roster-sample。每次在花名册仅抽两人核对五维。
 
 P15 K199 K200 F305 · 1.0.29 · 89321c0。普通包和头像包分别构建，再由 scripts/zhixun-hr-preview.json 锁定。先验独立插件，Windows 综合候选与默认程序运行 executive 和 profile-height。沿用 RC2 入口和独立预览数据。

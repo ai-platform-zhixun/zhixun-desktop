@@ -2,6 +2,8 @@
 
 [English](portrait-ribbon.md) | 中文
 
+1.0.31 · bd26f4b · 组织能力中的工作分工按人筛选。超过 15 人可继续展开，查看员工返回后保留筛选。scripts/scope-links-check.mjs 核对返回路径。
+
 1.0.30 · b7e13a2 · scripts/roster-ui-check.mjs 从花名册进入两个单位，在原五维页签依次核对岗位、分工、评价、成果和投入。
 
 1.0.29 · 89321c0 · src/Organization.tsx、src/Scope.tsx 进入传统看板时回到当前对象首页，清除旧图表分页与证据状态。员工第三维显示能力素质，保留资料卡自适应。scripts/profile-height-check.mjs 验证。 对话内推荐问题沿用 K199 的收放规则。 · 智询洞察复用 ProfileRibbon 两行布局，首行返回、传统看板和员工或组织，次行图标在文字上方。src/reading-density.css 取消 data-reading=true 的单行特例，沿用既有命令与权限。 在 scripts/check-ribbon.mjs 核对第二行高度 80 像素，1366、760、360 三档宽度，键盘、明暗主题及原有命令行为。见[智询洞察](portrait-insight.zh.md)。原 1.0.11 单行布局已退役。

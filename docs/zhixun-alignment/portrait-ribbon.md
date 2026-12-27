@@ -2,6 +2,8 @@
 
 English | [中文](portrait-ribbon.zh.md)
 
+1.0.31 · bd26f4b. Filter assignments by person under organizational capability. Show more after 15. scripts/scope-links-check.mjs verifies selection on return from a profile.
+
 1.0.30 · b7e13a2. scripts/roster-ui-check.mjs enters both units from the directory and checks role, work, feedback, results and effort on the existing five tabs.
 
 1.0.29 · 89321c0 · src/Organization.tsx and src/Scope.tsx reset the current subject to its overview on traditional mode entry, clearing pages and evidence. Competencies is the third employee dimension. Verify navigation and full-height identity via scripts/profile-height-check.mjs. Use K199 for suggestion visibility inside chat. · Insights uses both rows of ProfileRibbon. The first row carries navigation, traditional board and category selection. Command icons sit above their labels. src/reading-density.css removes the one-line data-reading=true override. Actions and permissions stay unchanged. Run scripts/check-ribbon.mjs for the 80 px command row, 1366, 760 and 360 px widths, keyboard navigation, both themes and no-op actions. See [Insights](portrait-insight.md). The earlier 1.0.11 override is retired.
