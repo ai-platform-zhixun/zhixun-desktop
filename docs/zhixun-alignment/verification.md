@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · [Analysis engine](portrait-local-data.md) · 2026-12-27. K201 · c3b8814 · Insight results filter by organization and employee, group identical findings and trace evidence, prompts, versions and completed local batches back to the generating task. Verified 27 scenarios on Windows Electron and offline Edge and Chrome, plus 217 plugin tests. All 77 records were checked in a narrow window. Edge covered all 15 tags and 15 scoped copies. Source and offline file only.
+
 P15 · [Analysis engine](portrait-local-data.md) · 2026-12-27. K201 · b91693e · The tag design task console tracks six states, runs three batches concurrently and supports bulk pause, retry and tracing. Progress stays in the local session. Verified 23 scenarios on Windows Electron and offline Edge and Chrome, plus 210 scoped plugin tests. A concurrent test initially lacked dimension-topics.ts. Edge covered all 15 tags and 15 scoped copies. Source and offline file only.
 
 P15 · [Analysis engine](portrait-local-data.md) · 2026-12-27. K201 · d751ce4 · Tag design removes tour controls, demo labels and session reset. Zhixun actions, dialogs, tab and standalone window use one avatar. Leaving requires confirmation. Live data stays unchanged. Verified 20 scenarios on Windows Electron and offline Edge and Chrome, plus 207 plugin tests. Edge covered all 15 tags and 15 scoped copies. Source and offline file only.
