@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-local-data.md
 /p15-local-hr-profile-files:
-  en: 347c3978f879126b
-  zh: 5cdc87202e7b586f
+  en: 81ffa57ea6c01fcb
+  zh: 8ca8120ef2ddaca8
 /p15-local-hr-profile-files/bundled-offline-workspace:
   en: 54f00e42d37a9de6
   zh: 1d57b3539418b9de

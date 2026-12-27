@@ -1,5 +1,7 @@
 # Windows desktop development preview
 
+P15 · [Analysis engine](portrait-local-data.md) · 2026-12-27. K201 · 0ccf10d · Pointer or keyboard selection of the analysis engine now switches both the highlight and the preview to tag distribution, rules and validation results. Verified all three entries, keyboard navigation and data source launch on Windows Electron at 1360 light and 1080 dark. Typecheck and 225 tests passed. Integrated preview unchanged.
+
 P15 · [Analysis engine](portrait-local-data.md) · 2026-12-27. K201 · 7a58bc4 · The gallery groups 117 tags under four organization and five employee dimensions. It separates 36 field definitions. Search by wording or subject, review evidence and reuse a tag. Verified 34 scenarios on Windows Electron and offline Edge and Chrome, plus 225 plugin tests. Tests checked 134 subject and label pairs at both reading depths. Source and offline file only.
 
 P15 · [Analysis engine](portrait-local-data.md) · 2026-12-27. K201 · 8e2dfbc · The tag gallery groups tags across five dimensions. Build a condition from a base tag, review and run locally, then trace its batch. Verified 31 scenarios on Windows Electron and offline Edge and Chrome, plus 222 plugin tests. Edge covered all 15 tags and 15 scoped copies. Source and offline file only.
