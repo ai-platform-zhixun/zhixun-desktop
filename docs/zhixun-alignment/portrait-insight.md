@@ -2,6 +2,14 @@
 
 English | [中文](portrait-insight.zh.md)
 
+## K200 / K201 · 1.0.13 · 788a6de · Employee profiles
+
+Open a name from the directory or IT Department II. Gao Fan combines network engineering and an MBA. His three reviews show good, good and excellent. The added transaction test is his current contribution. Lin Mu leads a project after promotion. Zhou Yuanhang delivered an upgrade. Lin Jianing's prior results are separate from team coaching. Li An has two excellent reviews. Chen Yue is handing over responsibilities. Zhang Chen has onboarding records pending a first review. Other profiles use their own files. Both depths, reports, chat and native dashboards use matching evidence for education, assignments, qualifications, annual scores, recognition, feedback, effort and attendance.
+
+src/employee-evidence.ts and src/reading-basis.ts feed src/LeaderBrief.tsx, src/ReadingPanels.tsx, src/Layered.tsx and src/layered-employee.ts. Missing years, conflicting grades or changes of scheme stop continuity. Pending reviews carry no low rating. Feedback is grouped by role without reviewer identities. Verify [local data](portrait-local-data.md) before updating scripts/zhixun-hr-preview.json on RC2. Permissions and chat cleanup remain unchanged.
+
+K200 K201 · 196 plugin tests. Run portrait_source_test.py for 43 complete three-year records and five employees rated excellent in all three. Run tag_workflow_test.py for recalculation, basis-check.mjs for 43 dashboards and 45 judgments, executive-check.mjs for Q&A and reports, and dimension-insight-check.mjs for 78 chart groups. Run npm.cmd run typecheck and npm.cmd test in the plugin. Run node scripts/portrait-electron.mjs with local Electron and HR_LAYOUT set to executive, basis, insight, dimension-insights and ribbon in turn. See [verification](verification.md) for development status.
+
 ## K200 / K197 · 1.0.11 · be52dbf · Scoped chat and dimension dashboards
 
 Organization and employee insights reuse brand.png. [Scoped chat](portrait-chat.md) opens at a content width of 1040 pixels or more. Smaller windows have an open button. Suggested questions and typed input share the current profile conversation. Presenting hides chat until exit. The compact full report and section navigation remain.

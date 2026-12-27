@@ -2,6 +2,14 @@
 
 [English](portrait-insight.md) | 中文
 
+## K200 / K201 · 1.0.13 · 788a6de · 员工五维洞察
+
+从花名册或二部直接点姓名。高帆的本科网络工程、工商管理硕士、近三年良好、良好、优秀和今年补测分别可查。林沐展示年度晋升和首次带队，周远航展示独立交付，林嘉宁分任前考核及任内带教，李安三年两优，陈岳关注交接，张晨先看跟岗。普通员工按本人材料显示。精简和完整保持同一判断，详版展示院校、历练、资格、年度等级和分数、奖励、分角色建议、工作去向和出勤。汇报、对话与原数据看板沿用同一份证据。
+
+员工数据由 src/employee-evidence.ts 组织，src/reading-basis.ts 合并任务，src/LeaderBrief.tsx 和 src/ReadingPanels.tsx 呈现，src/Layered.tsx 和 src/layered-employee.ts 复用。方案变化、缺年和等级冲突中止连续判断。未到考核周期不计为低绩效。360 按角色汇总，不展示评价人。版本升级先验证[本机数据](portrait-local-data.zh.md)，再更新 RC2 的 scripts/zhixun-hr-preview.json。沿用原权限与对话释放逻辑。
+
+K200 K201 · 插件 196 项测试。portrait_source_test.py 核对二部 43 人有三年记录、其中 5 人连续优秀。tag_workflow_test.py 核对重新计算。basis-check.mjs 核对 43 个维度和 45 条判断。executive-check.mjs 复验问答与汇报，dimension-insight-check.mjs 核对 78 个图组。在插件目录执行 npm.cmd run typecheck、npm.cmd test。按 HR_LAYOUT 分别执行 executive、basis、insight、dimension-insights、ribbon 对应的 node scripts/portrait-electron.mjs，使用本机 Electron。开发状态见[验收记录](verification.zh.md)。
+
 ## K200 / K197 · 1.0.11 · be52dbf · 智询对话和维度看板
 
 组织和员工洞察标题使用工作台 brand.png。[画像对话](portrait-chat.zh.md)在页面内容宽度达到 1040 像素时自动显示，较窄时点击“展开对话”。手动输入与推荐追问共用当前窗口的画像对话。切换汇报时隐藏，退出汇报恢复。阅读区继续使用紧凑图文和页内直达。
