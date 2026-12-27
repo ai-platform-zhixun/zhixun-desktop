@@ -2,6 +2,8 @@
 
 English | [中文](portrait-chat.zh.md)
 
+K199 K200 · 1.0.28 · 46f476b. Chat starts closed. Staffing questions use on-duty counts. Destination answers use city and purpose totals. Feedback answers use a supervisor quote and summarized group opinions. Keep conversation scope, progress and cancellation.
+
 K197 K199 · 1.0.27 · fe39746. The employee identity card follows the available canvas as chat toggles. The default closed state, drafts and H088 through H092 stay unchanged. HR_LAYOUT=profile-height checks both states.
 
 ## K199, K197, K200 · 1.0.26 · a70371f · 2026-12-27

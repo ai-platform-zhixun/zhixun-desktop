@@ -2,7 +2,7 @@
 
 English | [中文](portrait-ribbon.zh.md)
 
-1.0.27 · fe39746 · src/Organization.tsx observes the canvas and tabs. src/portrait.css fits the identity card. scripts/profile-height-check.mjs checks the six views and scrolling. Keep the collapsed chat and blue ribbon. · Insights uses both rows of ProfileRibbon. The first row carries navigation, traditional board and category selection. Command icons sit above their labels. src/reading-density.css removes the one-line data-reading=true override. Actions and permissions stay unchanged. Run scripts/check-ribbon.mjs for the 80 px command row, 1366, 760 and 360 px widths, keyboard navigation, both themes and no-op actions. See [Insights](portrait-insight.md). The earlier 1.0.11 override is retired.
+1.0.28 · 46f476b · src/Organization.tsx and src/Scope.tsx reset the current subject to its overview on traditional mode entry, clearing pages and evidence. Competencies is the third employee dimension. Verify navigation and full-height identity via scripts/profile-height-check.mjs. · Insights uses both rows of ProfileRibbon. The first row carries navigation, traditional board and category selection. Command icons sit above their labels. src/reading-density.css removes the one-line data-reading=true override. Actions and permissions stay unchanged. Run scripts/check-ribbon.mjs for the 80 px command row, 1366, 760 and 360 px widths, keyboard navigation, both themes and no-op actions. See [Insights](portrait-insight.md). The earlier 1.0.11 override is retired.
 
 ## Implementation and upgrade
 
