@@ -1,5 +1,9 @@
 # P15 · Windows 九维画像打包
 
+P15 · K200 K197 F305 · [360评价与九维解读](portrait-insight.zh.md) · 公共插件 76136b2。scripts/zhixun-hr-preview.json 固定第三维名称、hr-competency 的技能及案例、普通包和头像包。综合预览使用头像版。沿用本地只读数据，不上传本地人员及评分样本文件。
+
+1.0.24 · `064b6c6be3bb4190623f8c620615eeeda0770648ad754a3c0b1ea3b60bae0560` · 1.0.24-portraits.5 · `c080ef1d08ad25c8a8481fdc100f0526e7b9194c9e0729e0f481a1a3084dbc65`
+
 P15 · K200 K197 F305 · [部门与人员九维联动](portrait-insight.zh.md) · 2026-12-27。按公共插件 cf74f8b 核对 1.0.23 与 1.0.23-portraits.5，scripts/zhixun-hr-preview.json 固定双包和前后端摘要。Windows RC2 综合预览装配头像版。维持 K201 及双库边界。对照 1.0.16 的两档原图顺序，复验组织构成至个人贡献的路径。摘要不符则中止替换。状态见[开发预览](windows-development.zh.md)。
 
 P15 · K200 K197 F305 · [领导视角与扫读配色](portrait-insight.zh.md) · 2026-12-27。公共插件 45afd2f 接续 1.0.21 的 K201 共享来源。先核对 1.0.22 和 1.0.22-portraits.5，再按 scripts/zhixun-hr-preview.json 固定来源与文件摘要，综合预览只装配头像包。标签条件、双库与宿主权限保持原值。按原序复验两档图表和贡献表改名。若摘要不符，保留已验程序并中止替换。整机状态见[开发预览](windows-development.zh.md)。

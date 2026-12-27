@@ -1,5 +1,9 @@
 # P15 · Windows packaging for nine HR dimensions
 
+P15 · K200 K197 F305 · [360 feedback and nine dimensions](portrait-insight.md) · Plugin 76136b2. scripts/zhixun-hr-preview.json pins the new dimension name, hr-competency guide and examples, ordinary and portrait builds. Integrated preview uses the portrait build. Existing local data stays read-only and outside Git.
+
+1.0.24 · `064b6c6be3bb4190623f8c620615eeeda0770648ad754a3c0b1ea3b60bae0560` · 1.0.24-portraits.5 · `c080ef1d08ad25c8a8481fdc100f0526e7b9194c9e0729e0f481a1a3084dbc65`
+
 P15 · K200 K197 F305 · [Department and employee insights](portrait-insight.md) · 2026-12-27. Check 1.0.23 and 1.0.23-portraits.5 against plugin commit cf74f8b. scripts/zhixun-hr-preview.json pins both archives and their client and runtime digests. Windows RC2 integrates the portrait version. Keep K201 and the two database boundaries. Compare both depths with the 1.0.16 panels and verify navigation from composition to employee contribution. Stop replacement on a digest mismatch. See [development preview](windows-development.md).
 
 P15 · K200 K197 F305 · [Management readings and emphasis](portrait-insight.md) · 2026-12-27. Shared plugin 45afd2f retains K201 shared sources from 1.0.21. Verify 1.0.22 and 1.0.22-portraits.5, then pin the source and file hashes in scripts/zhixun-hr-preview.json. The integrated preview uses the portrait package. Tag criteria, both databases and host permissions remain unchanged. Check panel order at both depths with the single contribution title mapping. On any hash mismatch, keep the accepted build. See the [development preview](windows-development.md) for desktop status.

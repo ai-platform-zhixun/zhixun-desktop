@@ -2,7 +2,17 @@
 
 English | [中文](portrait-insight.zh.md)
 
+## K200 and K197 · 1.0.24 · 76136b2 · Home and nine boards
+
+The third employee dimension is 360 feedback. Profile tags summarize findings. The radar compares six scores on a fixed scale and resets the role filter when switching employees. Changing depth or perspective keeps a single radar and the current role. Where group feedback exists the sample uses its group sizes. New employees see a shadowing review. The original skills, qualifications, courses and projects remain supporting records. All nine dimensions identify concrete changes and omit generic follow-up advice.
+
+src/review360.ts supplies local synthetic scores only to unfiltered single-employee profiles in the designated V1.3 release. Only groups of three or more are visible. Each axis is weighted by group size. All axes have equal weight out of 100. Green marks a leading score of at least 90, amber a gap of 8 or more or a score under 80, red an established alert and neutral an ordinary fact. Assignments inform advice only. Education, hours, performance and training never determine scores. Chat, reports and details share one review. Preserve original source fields and specialty assessments. No host, service, write permission or external call changes.
+
+Migrate src/ReviewRadar.tsx, src/review360.css, src/client.tsx, src/insight-signals.ts, src/dimension-insights.ts and src/scope-insights.ts with F305. Run tests/review-360.test.mjs, scripts/scope-links-check.mjs, scripts/dimension-insight-check.mjs and scripts/basis-check.mjs for scoring, switching, colors, group privacy, original boards, questions and evidence. Windows development only. Production pending.
+
 ## K200 and K197 · 1.0.23 · cf74f8b · Home and nine boards
+
+The following record preserves the 1.0.23 dimension names. In 1.0.24, the third employee view, its assessment and its scores follow the 360 feedback design above. All other dimensions and existing charts continue to apply.
 
 Version 1.0.23 opens directly from the organization tree or roster. For the designated V1.3 snapshot, the unit and department pair identifies 88 named departments under seven units. The 23 staff without departments count in their units. Compare sex, party membership and graduate degrees by count or share and open a child organization. Party figures are independent simulated organization totals including probationary members. No membership record is assigned to an employee. Sex and membership describe composition only. The roster places 16 of 52 people in IT Department II under 40. Monthly and three-month workload measures remain distinct.
 

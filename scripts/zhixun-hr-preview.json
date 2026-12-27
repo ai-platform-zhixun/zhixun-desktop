@@ -1,5 +1,5 @@
 {
-  "source": "cf74f8b5d31430fcfadb08ff8f28d2b172fc34fa",
+  "source": "76136b26d35610fb04dd2811260fdd9c7d985ca4",
   "views": [
     "组织概览",
     "组织结构",
@@ -9,14 +9,14 @@
     "员工概览",
     "基本信息",
     "关键历练",
-    "能力素质",
+    "360评价",
     "成就信息",
     "工作投入",
     "智询洞察"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
-    "skills/hr-competency/references/examples.md": "b2aae1952f976e1ced89df39f2c28989ba6b77892404bd29848c2495b8195de3",
+    "skills/hr-competency/references/examples.md": "584baa970af00b2e8cc9e5d8f53e120c63614a293c580172a826021a144ab682",
     "skills/hr-contribution/references/examples.md": "df9ee12a7cb19673fc8224b513a1053d237525bdb72c4143cc3c261e3531da94",
     "skills/hr-effort/references/examples.md": "67b0ba021171ae104f65c770d8ea6c7959703da030b65fa75f8438edac92e06a",
     "skills/hr-org-capability/references/examples.md": "0102e22a8ace9d6e409f515409dfc802a2bdef7dc14de00aa0db337e3aa981a0",
@@ -25,7 +25,7 @@
     "skills/hr-staffing/references/examples.md": "95abcb336e6d758cdb8e8279f63a16f50d78e6630bc55b7dcdd0de7dc9fbd33d",
     "skills/hr-structure/references/examples.md": "b840b858795c5aeed02ff9050f045f5b756a43fdc8a6a0972e974f97e62a1b90",
     "skills/hr-career/SKILL.md": "6df174d6d9b4f53f3c1bed24818890563c387b8588d97e85405da19c859ea2d1",
-    "skills/hr-competency/SKILL.md": "658de851eb60254f1445d9449614d469d9d72d38287489218af9b3e689a0cb71",
+    "skills/hr-competency/SKILL.md": "bf38c8ab92880be1601744d8a6606e0cb11637f1feda3a55b73fff254e83a8b7",
     "skills/hr-contribution/SKILL.md": "ffee0d4b5f1687555b94112879531305362a49c1b7049bbc469d3fa663b05291",
     "skills/hr-effort/SKILL.md": "076f2065f3acdc1d5d3cd28dc9421d0baf0b169e9c4c903410e7c55d4f8bf1a3",
     "skills/hr-employee/SKILL.md": "69ea0b258c0fddac39b23f916b77ca28f8c2937e27ae5bae19a170c1b2d4898a",
@@ -38,19 +38,19 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.23",
-    "sha256": "a989ade942b12e530d1c6ca80ffe49ec684e2841d85ee8e50c9ec2204f3e9888",
+    "version": "1.0.24",
+    "sha256": "064b6c6be3bb4190623f8c620615eeeda0770648ad754a3c0b1ea3b60bae0560",
     "files": {
-      "dist/client.js": "49d32613c1155484827555fd38dc7ca2598778dd9402c2a19756f131c5ab6355",
-      "dist/index.js": "ed1813bb32dcc05dc881d875d0d2c98efb0cd0ef56b2612b31aa4e0c260a9041"
+      "dist/client.js": "5d086be2de445f089487facd461d57db679f821ca1e5b8849fd79161cdcb43ac",
+      "dist/index.js": "5531d82a050a300b7f0440e72f75fcd9579825f6207eda95c6499d5a5b0345d8"
     }
   },
   "portraits": {
-    "version": "1.0.23-portraits.5",
-    "sha256": "9fe6d80fb7e11dde2f55cd451cbba226afac4ead3179031300c5ba642867cba9",
+    "version": "1.0.24-portraits.5",
+    "sha256": "c080ef1d08ad25c8a8481fdc100f0526e7b9194c9e0729e0f481a1a3084dbc65",
     "files": {
-      "dist/client.js": "65cc119a90b29c6b3928d1058c626c4f3cc61d82a273ab504f193c6cecdc612a",
-      "dist/index.js": "ed1813bb32dcc05dc881d875d0d2c98efb0cd0ef56b2612b31aa4e0c260a9041"
+      "dist/client.js": "991d7de13f8ab5d1e478131a10002bd631c28e74d6bf94b952a14d8a3399e7bb",
+      "dist/index.js": "5531d82a050a300b7f0440e72f75fcd9579825f6207eda95c6499d5a5b0345d8"
     }
   }
 }
