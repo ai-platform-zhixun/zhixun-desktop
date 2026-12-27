@@ -2,7 +2,7 @@
 
 English | [中文](portrait-ribbon.zh.md)
 
-1.0.26 · a70371f · Profile and dimension chats start closed and open on demand. Keep the ribbon blue. · Insights uses both rows of ProfileRibbon. The first row carries navigation, traditional board and category selection. Command icons sit above their labels. src/reading-density.css removes the one-line data-reading=true override. Actions and permissions stay unchanged. Run scripts/check-ribbon.mjs for the 80 px command row, 1366, 760 and 360 px widths, keyboard navigation, both themes and no-op actions. See [Insights](portrait-insight.md). The earlier 1.0.11 override is retired.
+1.0.27 · fe39746 · src/Organization.tsx observes the canvas and tabs. src/portrait.css fits the identity card. scripts/profile-height-check.mjs checks the six views and scrolling. Keep the collapsed chat and blue ribbon. · Insights uses both rows of ProfileRibbon. The first row carries navigation, traditional board and category selection. Command icons sit above their labels. src/reading-density.css removes the one-line data-reading=true override. Actions and permissions stay unchanged. Run scripts/check-ribbon.mjs for the 80 px command row, 1366, 760 and 360 px widths, keyboard navigation, both themes and no-op actions. See [Insights](portrait-insight.md). The earlier 1.0.11 override is retired.
 
 ## Implementation and upgrade
 

@@ -1,5 +1,7 @@
 # P15 · Windows packaging for nine HR dimensions
 
+P15 · K197 F305 · 1.0.27 · fe39746. Verify both archives before updating scripts/zhixun-hr-preview.json. Run HR_LAYOUT=profile-height on the candidate and default builds. Launcher, data isolation and permissions remain unchanged.
+
 P15 · K197 K199 K200 K201 F305 · 2026-12-27. Build both shared archives from 1.0.26 · a70371f, then check scripts/zhixun-hr-preview.json and the nine view resources before the combined Windows build. Basic SHA-256 `1ef809eb7eca42f9b210f4397e060d0c00d0a6c32bd30382a465a2772049f4fa`, 1.0.26-portraits.5 `2823ca4ff50622ebe2fe363d84b7bc3eac07d2db0fbb7deffabd6e532d89789d`. Verify [collapsed chat and colors](portrait-insight.md). Local preview only. Preserve existing data and the previous accepted build.
 
 P15 · K197 K199 K200 F305 · 2026-12-27. Build both shared plugin archives from 1.0.25 · 540b185 first. Verify nine views, scripts and digests against scripts/zhixun-hr-preview.json before the combined Windows build. Retest [rotations and progress](portrait-insight.md). Basic SHA-256 `dd4cafbb428043c6b523c690f045e0ae827fedaab067410c0643a7f108d69711`, 1.0.25-portraits.5 `024d4ad0dc83a2c86fd19260631479fe700b94e8f4476e58642f361ab395911d`. Local development only. Skip mismatched candidates and keep existing data and the accepted fallback.

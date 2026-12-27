@@ -2,6 +2,8 @@
 
 English | [中文](portrait-chat.zh.md)
 
+K197 K199 · 1.0.27 · fe39746. The employee identity card follows the available canvas as chat toggles. The default closed state, drafts and H088 through H092 stay unchanged. HR_LAYOUT=profile-height checks both states.
+
 ## K199, K197, K200 · 1.0.26 · a70371f · 2026-12-27
 
 This replaces the wide-screen default from 1.0.11. src/InsightPage.tsx starts closed and resizing cannot force it open. Explicit actions and prompts open chat. Reporting temporarily hides it. Assistants in src/Organization.tsx and src/Workbench.tsx start closed too. A new subject resets visibility. Reopening chat on the same subject resumes the conversation. Keep progress, stop, retry, host factories, local fallback and model permissions.

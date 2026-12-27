@@ -2,6 +2,12 @@
 
 English | [中文](portrait-insight.zh.md)
 
+## K197 and K200 · 1.0.27 · fe39746 · Employee identity card
+
+The overview and five dimensions measure the scrollport and tabs in src/Organization.tsx. Leave 6 px below the tabs or the larger board margin. This replaces an 86 px sticky offset and a viewport cap of 240 px below window height. Observers disconnect on exit. src/portrait.css distributes spare space among fields and scrolls inside short cards. Canvases up to 780 px wide show the compact summary. src/boards.css exposes the same container query in employee detail views.
+
+Run scripts/portrait-electron.mjs and scripts/desktop-test.mjs with HR_LAYOUT=profile-height. scripts/profile-height-check.mjs selects Gao Fan from the directory and checks 12 fields on six pages, bottom margin within 2 px, scrolling, chat toggles and return. Standalone checks include dark mode, narrow and short views. The standard board landing page and main insights layout are unchanged.
+
 ## K200, K197, K199, K201 · 1.0.26 · a70371f · Reading and colors
 
 On 2026-12-27 organization, employee and detail views began using the full width on entry. This replaces the wide-window auto-open behavior of 1.0.11. Open chat, ask a question or select a suggested prompt to reveal the panel. Report and regenerate remain available. Changing subject starts closed. Leaving report mode restores the prior choice. See [scoped chat](portrait-chat.md).
@@ -167,4 +173,4 @@ The verified plugin source for 0.1.46 is 6a63e4f54c4e00112058b74e4773f78af597211
 
 Version 0.1.48 adds a cross-dimension overview for three headquarters departments and the first three directory employees. Organization readings explain the current workforce, recent changes and concerns with internal benchmarks. Employee readings synthesize role history, strengths, development feedback and workload. Each finding links to its dimension and opens evidence. Scoped questions, charts and the shared loading state remain available. The demo issues no model requests and uses the existing H091 and H092 contracts.
 
-The Windows integrated candidate was built from main 322c98528 with Desktop 0.3.0-rc.2 and People Insights 0.1.48-portraits.5. Standalone Electron verified the six cross-dimension profiles and evidence routes. The installed archive check verified the eight plugins, People Insights code and resources, and the Office runtime. SHA256 `f03c6450bca14ba564a86ff6bcb63d6ed7ec57438afbe1d5d109e8a9ed0b77f9`. The running preview blocks the separate candidate launch. Interactive verification and default preview promotion are pending.
+The Windows integrated candidate was built from main 322c98528 with Desktop 0.3.0-rc.2 and People Insights 0.1.48-portraits.5. Standalone Electron verified the six cross-dimension profiles and evidence routes. The installed archive check verified the eight plugins, People Insights code and resources, and the Office runtime. SHA256 `f03c6450bca14ba564a86ff6bcb63d6ed7ec57438afbe1d5d109e8a9ed0b77f9`. Follow-up 59f052895 verified isolated group, seven unit, three department and three employee views, no model calls and the Word home, then promoted the preview. The manifest and metadata digest for all 870 prior files matched.

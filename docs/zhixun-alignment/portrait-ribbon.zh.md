@@ -2,7 +2,7 @@
 
 [English](portrait-ribbon.md) | 中文
 
-1.0.26 · a70371f · 画像和维度默认收起对话，按需展开，功能栏保留蓝色。 · 智询洞察复用 ProfileRibbon 两行布局，首行返回、传统看板和员工或组织，次行图标在文字上方。src/reading-density.css 取消 data-reading=true 的单行特例，沿用既有命令与权限。 在 scripts/check-ribbon.mjs 核对第二行高度 80 像素，1366、760、360 三档宽度，键盘、明暗主题及原有命令行为。见[智询洞察](portrait-insight.zh.md)。原 1.0.11 单行布局已退役。
+1.0.27 · fe39746 · src/Organization.tsx 观察画布与页签高度，src/portrait.css 让左侧资料卡自适应。用 scripts/profile-height-check.mjs 测量六页和滚动边界。沿用收起对话和蓝色功能栏。 · 智询洞察复用 ProfileRibbon 两行布局，首行返回、传统看板和员工或组织，次行图标在文字上方。src/reading-density.css 取消 data-reading=true 的单行特例，沿用既有命令与权限。 在 scripts/check-ribbon.mjs 核对第二行高度 80 像素，1366、760、360 三档宽度，键盘、明暗主题及原有命令行为。见[智询洞察](portrait-insight.zh.md)。原 1.0.11 单行布局已退役。
 
 ## 实现和升级
 
