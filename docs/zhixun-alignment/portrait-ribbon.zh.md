@@ -2,6 +2,8 @@
 
 [English](portrait-ribbon.md) | 中文
 
+1.0.32 · d3019a5 · 从组织首页进入人员配置或工时投入，src/ScopeFacts.tsx 的 PersonnelRollup 可从单位进入部门，再按月核对人员。行政服务含下属的入口不参与集团二次加总。未分部门人员留在所属单位。
+
 1.0.31 · bd26f4b · 组织能力中的工作分工按人筛选。超过 15 人可继续展开，查看员工返回后保留筛选。scripts/scope-links-check.mjs 核对返回路径。
 
 1.0.30 · b7e13a2 · scripts/roster-ui-check.mjs 从花名册进入两个单位，在原五维页签依次核对岗位、分工、评价、成果和投入。

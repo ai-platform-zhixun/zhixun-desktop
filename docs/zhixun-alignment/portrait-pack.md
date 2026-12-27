@@ -1,5 +1,7 @@
 # P15 · Windows packaging for nine HR dimensions
 
+1.0.32 · d3019a5. Pin both archives and source in scripts/zhixun-hr-preview.json. Run npm.cmd test and data/python/Scripts/python.exe scripts/personnel-rollup.py. Check HR_LAYOUT scenarios scope-coverage, executive and roster-sample using selected employees only. Verify the integrated candidate and default executable separately.
+
 K200 K201 F305 · 1.0.31 · bd26f4b. scripts/zhixun-hr-preview.json pins both archives with portraits.5. Run scope-coverage and executive on the standalone plugin, then roster-sample on the candidate and default previews for five tabs, performance evidence, reporting and follow-up questions. Windows development only. Unreleased.
 
 K200 K201 · 1.0.30 · b7e13a2. F305 pins both archives, shipped files and guides in scripts/zhixun-hr-preview.json. HR_LAYOUT=roster-sample checks only two directory entries across five tabs in the standalone, candidate and default builds.

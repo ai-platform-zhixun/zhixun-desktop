@@ -2,6 +2,8 @@
 
 English | [中文](portrait-insight.zh.md)
 
+1.0.32 · d3019a5. Use the same personnel and month keys for the group, units and departments. src/personnel-rollup.ts supplies both overview modes and dimensions. In November 312 met the monthly threshold, 40 in all three months. The corresponding department counts were 9 and 3. Sixteen joined, four left and fourteen of the new hires remain. Business events retain their own grain.
+
 K200 K201 · 1.0.31 · bd26f4b. Group assignments by employee and state. Pair planned rotations with handovers. Separate annual reviews and recent work. Require ten valid days per employee and month for load comparisons. Labels, details, questions and reports share the selected scope.
 
 src/scope-insights.ts uses assignmentProgress for the latest assignment per staff key. In Trading, eleven people completed work or had results adopted, two are in trial and one is in progress. IT II opens the continuous hours record for three employees even when destinations are present. src/reading-basis.ts isolates evidence on each visit. src/executive-reading.ts requires a scenario ID for a fixed report.

@@ -2,6 +2,8 @@
 
 English | [中文](portrait-chat.zh.md)
 
+1.0.32 · d3019a5. Use the active organization and period in answers and reports. Distinguish a single month from three consecutive months and join events from current new hires. Keep the existing local data scope.
+
 1.0.31 · bd26f4b. src/InsightPage.tsx and src/LeaderBrief.tsx share scopeQuestions. Prefer supported questions about work, handovers, performance and workload. Collapse on send and allow manual expansion.
 
 1.0.30 · b7e13a2 · src/scope-insights.ts uses the same work record for follow-ups about results and the next check. K199 still collapses suggestions at each submission.

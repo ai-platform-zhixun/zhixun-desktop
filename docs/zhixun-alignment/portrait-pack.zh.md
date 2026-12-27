@@ -1,5 +1,7 @@
 # P15 · Windows 九维画像打包
 
+1.0.32 · d3019a5 · scripts/zhixun-hr-preview.json 固定两个归档和源码，先运行 npm.cmd test 和 data/python/Scripts/python.exe scripts/personnel-rollup.py，再核对 HR_LAYOUT 的 scope-coverage、executive、roster-sample。仅抽查员工，不遍历画像。沿用综合包独立验收和默认程序摘要核对。
+
 K200 K201 F305 · 1.0.31 · bd26f4b · scripts/zhixun-hr-preview.json 同步两包，沿用 portraits.5。独立插件用 HR_LAYOUT=scope-coverage 和 executive，综合候选与默认程序用 roster-sample 检查两名员工的五维、绩效依据、生成汇报和追问。Windows 开发预览，未发布。
 
 K200 K201 · 1.0.30 · b7e13a2 · F305 · 普通包和头像包分别离线构建，scripts/zhixun-hr-preview.json 固定版本、前后端和参考资料。独立插件、候选和默认预览采用 HR_LAYOUT=roster-sample。每次在花名册仅抽两人核对五维。
