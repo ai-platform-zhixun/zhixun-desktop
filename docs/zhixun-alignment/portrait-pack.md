@@ -1,5 +1,7 @@
 # P15 · Windows packaging for nine HR dimensions
 
+P15 · K200 K197 F305 · [Management readings and emphasis](portrait-insight.md) · 2026-12-27. Shared plugin 45afd2f retains K201 shared sources from 1.0.21. Verify 1.0.22 and 1.0.22-portraits.5, then pin the source and file hashes in scripts/zhixun-hr-preview.json. The integrated preview uses the portrait package. Tag criteria, both databases and host permissions remain unchanged. Check panel order at both depths with the single contribution title mapping. On any hash mismatch, keep the accepted build. See the [development preview](windows-development.md) for desktop status.
+
 P15 · [Analysis engine](portrait-local-data.md) · 2026-12-27. K201 · 642ddc6 · P15 F305 Windows RC2 preview upgrades 1.0.20 to 1.0.21-portraits.5, preserving both databases and preview data. Configure travel and finance examples under Data sources and reuse their fields. Build plugin 642ddc6 first and pin both archives in scripts/zhixun-hr-preview.json. Candidate integrated-olY02E and the desktop shortcut use the same artifact. Checked eight plugins, P05 exclusion, Office home pages and branding. Menu option 1, two organization reviews, task #72, both results and source references passed. Verified both program directories released after exit. 233 plugin and 29 preview tests passed. SHA256 19db50de2514dc9504190953612a264874037540623304f9c062943c324f34e1. Local examples only. No live MCP or production release.
 
 English | [中文](portrait-pack.zh.md)

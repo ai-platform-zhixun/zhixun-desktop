@@ -2,7 +2,7 @@
 
 [English](portrait-ribbon.md) | 中文
 
-1.0.20 · 04d0fbf · 智询洞察复用 ProfileRibbon 两行布局，首行返回、传统看板和员工或组织，次行图标在文字上方。src/reading-density.css 取消 data-reading=true 的单行特例，沿用既有命令与权限。 在 scripts/check-ribbon.mjs 核对第二行高度 80 像素，1366、760、360 三档宽度，键盘、明暗主题及原有命令行为。见[智询洞察](portrait-insight.zh.md)。原 1.0.11 单行布局已退役。
+1.0.22 · 45afd2f · 智询洞察复用 ProfileRibbon 两行布局，首行返回、传统看板和员工或组织，次行图标在文字上方。src/reading-density.css 取消 data-reading=true 的单行特例，沿用既有命令与权限。 在 scripts/check-ribbon.mjs 核对第二行高度 80 像素，1366、760、360 三档宽度，键盘、明暗主题及原有命令行为。见[智询洞察](portrait-insight.zh.md)。原 1.0.11 单行布局已退役。
 
 ## 实现和升级
 

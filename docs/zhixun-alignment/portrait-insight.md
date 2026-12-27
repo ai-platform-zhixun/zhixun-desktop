@@ -2,9 +2,11 @@
 
 English | [中文](portrait-insight.zh.md)
 
-## K200 and K197 · 1.0.20 · 04d0fbf · Home and nine boards
+## K200 and K197 · 1.0.22 · 45afd2f · Home and nine boards
 
-Version 1.0.20 retains all groups, charts, tables and their order from the 1.0.16 full boards. The four organization and five employee dimensions use two columns on wide screens and one on small screens. Both depths keep every panel visible. Sticky buttons jump below the ribbon. Use arrows, Home and End for focus and Enter for direct access. Several findings can share a group while keeping distinct targets. Evidence starts closed and links reveal calculations, methods, plots and records. Full mode adds implications or follow-up. Group and IT Department II each have 20, 31, 20 and 28 panels. Gao Fan has 15, 17, 21, 19 and 19. Other employees use their own records.
+Home, boards, evidence, questions and reports explain responsibility, results and pending decisions to managers. Gao Fan coordinates business checks while the recovery group handles switching. Lin Jianing’s prior assessments are kept separate from current team delivery. Two contribution tables show the employee name without changing source text. Operator-owned actions stay intact. Key values use #103d60 in light mode and #dcefff in dark mode. Body text uses #415065 and #c6d1dd. Actions, charts and tags retain their meanings. The board comparison maps only the old personal contribution title to its third-person equivalent.
+
+Version 1.0.22 retains all groups, charts, tables and their order from the 1.0.16 full boards. The four organization and five employee dimensions use two columns on wide screens and one on small screens. Both depths keep every panel visible. Sticky buttons jump below the ribbon. Use arrows, Home and End for focus and Enter for direct access. Several findings can share a group while keeping distinct targets. Evidence starts closed and links reveal calculations, methods, plots and records. Full mode adds implications or follow-up. Group and IT Department II each have 20, 31, 20 and 28 panels. Gao Fan has 15, 17, 21, 19 and 19. Other employees use their own records.
 
 Home and dimension tags share rules, periods and subjects. Facts are gray, achievements green, attention amber with a dot and alerts red with an icon. Rows wrap by available width. Select a tag for its rule, source and evidence and press Escape to close. Gao Fan’s rising approved overtime is separate from three months at or above 8.5 hours daily. IT Department II’s aggregate of three calls for attention. K201 flags overdue work and actual duty conflicts. Unmatched tags stay neutral.
 
