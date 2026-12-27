@@ -2,6 +2,21 @@
 
 English | [中文](portrait-insight.zh.md)
 
+## K200 · 1.0.16 · 0e0c62c · Sustained and newcomer ratings across the group
+
+Open Organization → Group → Organizational capability. Compare sustained performance with newcomer results alongside research adoption. Open the counting rules for coverage and press Esc to return. Both reading depths share the same conclusions. Departments and employees retain their own review histories.
+
+| Scope | Excellent | Good or better |
+| --- | ---: | ---: |
+| Every year in 2023–2025, 1,281 complete histories | 51 | 524 |
+| At least once after joining, 27 of 37 newcomers reviewed | 5 | 19 |
+
+Count distinct active employees on November 30, 2026. Use the first group appointment on or after November 30, 2023 for newcomers. Transfers do not reset tenure. Exclude pre-hire reviews and list ten people with no review separately. Good or better includes Excellent. Do not sum cells or infer leadership ability. This replaces annual award totals and the unpromoted 1.0.15 first-time lead card.
+
+Group dimensions omit the green advice lines. V1.1 recommendations start with delays, handovers, performance and shift coverage. Expand for ten questions. Keep manual subsidiary inquiries, charts, native chat, evidence and reporting. src/group-insights.ts and src/group-performance.json share snapshot counts. Only the complete-history and sustained Excellent counts changed for the separate K201 example in src/demo-catalog.ts. src/LeaderBrief.tsx and src/ReadingPanels.tsx provide details and the table. Switching subjects or regenerating keeps the rules. Other datasets retain their own reading logic.
+
+Run npm.cmd run typecheck, npm.cmd test and python tests/portrait_source_test.py in the shared plugin. Verify scripts/executive-check.mjs independently, checking coverage, initial appointments, inclusion, missing ratings, all ten prompts, manual questions, themes and widths. Confirm both F305 packages and file digests before upgrading. Retain the active preview on failure. No changes to base controls, host interfaces, permissions, model calls or dependencies on other workbenches.
+
 ## K200 · 1.0.14 · 2fbfd47 · Organization and employee reading layout
 
 2026-12-27. Existing organization and employee entries retain the Zhixun logo, portraits and native chat. The profile shows the subject, characteristics and facts. An inset assessment below the Insights heading has its own summary-only control. The next row contains the four- or five-dimension menu and reading depth. Select a dimension, findings or questions from the menu or press Escape to dismiss it. Full text remains the default. Both depths share the same summaries, and individual sections can expand. This supersedes the combined headings, inline tags, side-by-side radar and task list, and the scroll distance ceiling introduced in 1.0.10.
