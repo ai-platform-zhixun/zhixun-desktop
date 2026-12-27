@@ -82,6 +82,8 @@ The shortcut reads the active executable at `dist/dce-super-harness/DCE SUPER HA
 
 ## Assembly and acceptance
 
+P15 · K200 F305 · [Insights](portrait-insight.md) · 2026-12-27. Integrated Windows preview integrated-s30qtR, plugin 680ba67, 1.0.7-portraits.5. Numbered assessments and shared summaries across both reading depths, with evidence and topics. 191 tests passed. Standalone Electron covered the group, seven units, three departments, four employees, nine demonstration subjects, 27 dimension screens and 78 chart groups. Windows RC2 checks covered the app identity, eight plugins, Office start pages, branding, P05 exclusion, drawer entry, workload comparisons, month selection, handover, trial shift cover, reports, return to chat and default binary digest. Existing profiles retained. Legacy ledger drift remains. Web, Linux and production permissions are unverified. Development only. SHA-256 96fffd6af1c4940506526dc91d924beb550a4ea900267bfb2deea9454ef45335
+
 P15 · K200 F305 · [Insights](portrait-insight.md) · 2026-12-27. Standard integrated preview integrated-2Atx2f, 1.0.6-portraits.5. Plugin f591e61, entry tests c78b4b5. Verified com.dceharness.desktop, eight plugins, three Office homes, branding, retired package exclusion and People Insights from the drawer. Presentation, evidence, unit drill-down, employee review and return to chat passed. Default executable digest verified. User data retained. Unreleased. SHA-256 fe90ec52db8146b37f69a9f910bf62695ac3b8f28d8ddd271d53c0ee132fdf64
 
 Use the standard integrated build for the shortcut. The --hr-local-data package uses com.dceharness.desktop.offlinehr. It ran independently but failed the preview identity check. The earlier executable was restored before validating the standard build.

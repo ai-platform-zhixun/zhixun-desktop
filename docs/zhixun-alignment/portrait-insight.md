@@ -1,5 +1,15 @@
 # People Insights · Standalone insights
 
+P15 / K200 · 680ba67 · 1.0.7 numbered assessments with four organization or five employee dimensions at either reading depth.
+
+2026-12-27. The overview shows the selected scope, characteristic tags, context and numbered judgments. Readers may collapse the dimensions, open one or expand all. Both depths preserve the same analysis. Expanded sections add figures, evidence and next steps. The original canvas remains under evidence and topics. Refresh, questions, drill-down, back and Esc in presentation mode remain available.
+
+Only the unfiltered fixed simulation can open the separate November scenarios for the group, IT Department II and seven staff members. Users can switch between six and twelve months, check handover progress, try shift cover, ask local questions and prepare text reports. Exiting the demonstration or changing scope restores the active profile. Scenario labels are isolated from record-derived cues and published tag rules.
+
+Update shared plugin 680ba67 first, then F305 `scripts/zhixun-hr-preview.json`. Verify both archives and the skill digests. The implementation is in `src/InsightPage.tsx`, `src/LeaderBrief.tsx`, `src/ReadingVisuals.tsx`, `src/executive-reading.ts` and `src/reading-examples.ts`. K199 and H089 through H092 retain session, access, recovery and teardown behavior. No platform, plugin inventory, host interface or Web change. Retain the previous verified package for rollback. See [verification](verification.md). Development only.
+
+### 1.0.6 and earlier
+
 P15 / K200 · K200 · f591e61 · 1.0.6 executive view with same-month comparisons, employee discussion points, presentation mode and evidence across nine dimensions.
 
 Unfiltered insights open with a monthly finding, trend, key figures and comparisons above the original report. Compare units across the group, departments within headquarters or a subsidiary, and departments with the last complete month. Employee rows use the median of other department members for each month. The seven-hour conversion is a reference only. Open a row for scope or calculation details. Model 1.3 never fabricates staffing quotas or reviewer roles. Older records follow below.
