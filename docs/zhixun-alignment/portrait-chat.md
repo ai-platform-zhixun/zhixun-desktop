@@ -2,6 +2,8 @@
 
 English | [中文](portrait-chat.zh.md)
 
+1.0.30 · b7e13a2 · src/scope-insights.ts uses the same work record for follow-ups about results and the next check. K199 still collapses suggestions at each submission.
+
 ## K199 K200 · 1.0.29 · 89321c0 · Suggested questions
 
 Organization and employee chats share src/ChatQuestions.tsx. Empty and cleared chats display prompts. Drafts leave visibility intact. Sending or generating collapses them. Users can reveal them while waiting, with submission disabled. Completion and interruption never force expansion. Reset the choice on the next turn. Reopening a populated panel shows a collapsed list. In-page prompts are unchanged.

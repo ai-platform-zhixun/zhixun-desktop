@@ -2,6 +2,12 @@
 
 English | [中文](portrait-insight.zh.md)
 
+K200 K201 · 1.0.30 · b7e13a2. Fixed V1.3 covers 372 headquarters employees and 402 at Feichuang. Keep 27 original cases and link 747 new work items to job-specific achievements, reviews, five dimensions and follow-ups. No persistent writes, rotation changes or extra group priorities.
+
+Supersedes the original first twenty plus seven limit. Ten employees without a department stay in Feichuang without reassignment. Personal work stays distinct from group priorities. Show subordinate reviews only for team leads, preserve annual history and never invent a first rating. For a short first month with fewer than ten recorded workdays, show hours without ranking. Of 1,521 school histories, 472 meet the selected institution criterion (31.0%).
+
+K200 K201 · 1.0.30. Run tests/roster_sample_test.py for cohort counts and eleven samples. HR_LAYOUT=roster-sample exercises scripts/roster-ui-check.mjs on a headquarters director and a Feichuang developer across five dimensions, comments and results.
+
 K199 K200 · 1.0.29 · 89321c0 · [Chat prompts](portrait-chat.md) default to open only for empty chats. A new question resets manual expansion. In-page prompts, evidence and insight text remain unchanged.
 
 ## K197 K200 K201 · 1.0.28 · 46f476b · Management insights
