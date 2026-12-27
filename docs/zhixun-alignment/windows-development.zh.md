@@ -1,5 +1,7 @@
 # Windows 桌面综合预览
 
+P15 · K201 F305 H089 · [欢迎页入口](portrait-local-data.zh.md) · 2026-12-27。948eaf1 · RC2 integrated-9Bkpzh，1.0.12-portraits.5。鼠标悬停与按下、Tab 键与回车、返回及数据源跳转通过。核对桌面快捷方式、八项预装、办公首页、品牌及退役包排除。SHA-256 bac72855c73c99518f4586c1f088f580f259addac1fa7d141ead662d7faa073a。仅开发预览。
+
 P15 · K201 F305 H089 · [按字段制作标签](portrait-local-data.zh.md) · 2026-12-27，RC2 综合预览 integrated-kJc5Qy，1.0.5-portraits.5，源码 4e2c25c。独立候选实测从新建和数据源入口发布三条规则、回读、查看任务。快捷方式菜单启动复核 912 项目录、74 个可计算字段、分页、检索及按部门筛选。核对八项预装、品牌、办公三首页和退役包排除。SHA-256 d6d7b0883b02d1be3192c544c8d9e882836367bc47a4ea065ab2233079e45b24。未发布。
 
 P15 · K201 F305 H089 · [标签分析](portrait-local-data.zh.md) · 2026-12-27，RC2 综合预览 integrated-6UgP2r，1.0.4-portraits.5，源码 5a056fe，测试 21aab4b。桌面菜单启动，八项预装、品牌资源、办公三首页和退役包排除通过。隔离标签库实测四次发布、重启、停用恢复、九个维度和个人依据。SHA-256 959a3596ace4b48ddf6f4c170d27352e4d2d02a4307a4beca064073a6d6ca82e。不更改员工安装与生产。

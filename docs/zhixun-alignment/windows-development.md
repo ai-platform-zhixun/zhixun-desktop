@@ -1,5 +1,7 @@
 # Windows desktop development preview
 
+P15 · K201 F305 H089 · [Welcome actions](portrait-local-data.md) · 2026-12-27. 948eaf1 · RC2 integrated-9Bkpzh, 1.0.12-portraits.5. Verified hover, mouse down, Tab, Enter, return and data-source navigation. Checked the shortcut, eight pins, Office home, branding and retired packages. SHA-256 bac72855c73c99518f4586c1f088f580f259addac1fa7d141ead662d7faa073a. Development preview only.
+
 P15 · K201 F305 H089 · [Field rules](portrait-local-data.md) · 2026-12-27. RC2 integrated preview integrated-kJc5Qy, 1.0.5-portraits.5, source 4e2c25c. The isolated candidate published three rules from both entry points and reopened their configuration and tasks. Shortcut menu checks covered 912 fields, 74 enabled, paging, search and department filtering. Verified eight pins, branding, three Office home screens and retired package exclusion. SHA-256 d6d7b0883b02d1be3192c544c8d9e882836367bc47a4ea065ab2233079e45b24. Unreleased.
 
 P15 · K201 F305 H089 · [Tag analysis](portrait-local-data.md) · 2026-12-27. RC2 integrated preview integrated-6UgP2r, 1.0.4-portraits.5, source 5a056fe, tests 21aab4b. Desktop menu launch, eight pins, brand assets, three Office home screens and retired package checks passed. An isolated tag store passed four publications, restart, deactivation, reactivation, nine dimensions and employee evidence checks. SHA-256 959a3596ace4b48ddf6f4c170d27352e4d2d02a4307a4beca064073a6d6ca82e. Employee and production releases are unchanged.
