@@ -2,7 +2,7 @@
 
 English | [中文](portrait-ribbon.zh.md)
 
-1.0.11 · be52dbf · Only Insights sets data-reading=true for a single row when wide and wrapping when narrow. Overview, nine dimensions and all information use the original two rows. Verify 1366, 760 and 360 pixels. [Insights](portrait-insight.md) · Categories, commands and permissions are unchanged.
+1.0.19 · 6aa77a5 · Insights uses both rows of ProfileRibbon. The first row carries navigation, traditional board and category selection. Command icons sit above their labels. src/reading-density.css removes the one-line data-reading=true override. Actions and permissions stay unchanged. Run scripts/check-ribbon.mjs for the 80 px command row, 1366, 760 and 360 px widths, keyboard navigation, both themes and no-op actions. See [Insights](portrait-insight.md). The earlier 1.0.11 override is retired.
 
 ## Implementation and upgrade
 

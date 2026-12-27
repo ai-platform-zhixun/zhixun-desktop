@@ -2,6 +2,26 @@
 
 English | [中文](portrait-insight.zh.md)
 
+## K200 and K197 · 1.0.19 · 6aa77a5 · Home and nine boards
+
+Version 1.0.19 retains the business order of 1.0.16 full boards. It removes the 1.0.17 disclosure, the 1.0.18 directory, method navigation and large reading cards. Both depths show all original charts, tables and organization trees directly. Use paired charts on wide screens, spanning trees and wide tables. A short finding follows its business group. Full mode adds a supporting fact. Open evidence to see supplementary plots, records, sources and relevant analysis methods. Group and IT Department II each have 20, 31, 20 and 28 panels. Gao Fan has 15, 17, 21, 19 and 19. Other staff use their own records.
+
+Open the group, IT Department II or an employee. Insights uses the [two-row K197 ribbon](portrait-ribbon.md). Navigation and category selection sit above command icons and labels. Five executive judgments lead into four organization or five employee dimensions. Findings, concerns and events follow in order. Only related charts and facts share a row in wide windows. Narrow windows stack the content. Both reading depths share the same judgment. This supersedes the former two-column dimension layout and single-row ribbon.
+
+| Scope | Topics |
+|---|---|
+| Structure | The group covers role distribution, age, education and joint work. The department highlights duties, frontline composition and younger leads. |
+| Staffing | Reconcile movements, vacancies, retirement and rotation handovers. Show annual promotions separately. |
+| Organization capability | The group covers sustained and newcomer ratings, priority work, delivery, contracts, revenue and research adoption. The department focuses on trading continuity, ratings, independent execution and outcomes. |
+| Organization effort | Center differences on group saturation in percentage points. Check sustained load, travel purpose, leave and cover. Group trips use person-trips. Department travel uses person-days. |
+| Background and experience | Relate education and duties to positions and actual assignments. |
+| Skills and achievements | Show independent and shared tasks, pending checks and eligible feedback. Separate personal contributions, outcomes and further checks from annual ratings. |
+| Employee effort | Compare effective workdays, saturation and approved overtime. Show time allocation, Gao Fan’s two-hour conflict and only the available months for Zhang Chen. |
+
+Each board reuses its subject’s summary. Each topic presents a finding and applicable comparisons, breakdowns, links and gaps. Open chart data and return directly. Changing subjects resets local details. Opening any dimension requests the complete panels, keeps the basic view while loading and supports retries. Other scopes keep their existing chart groups and records. Training uses relevant evidence. Permissions, model requests and independent installation are unchanged.
+
+Run npm test and npm run typecheck first. Set HR_LAYOUT to ribbon, executive, basis, dimension-insights or insight for scripts/portrait-electron.mjs. See [verification](verification.md) for package, desktop and production status.
+
 ## K200 · 1.0.16 · 0e0c62c · Sustained and newcomer ratings across the group
 
 Open Organization → Group → Organizational capability. Compare sustained performance with newcomer results alongside research adoption. Open the counting rules for coverage and press Esc to return. Both reading depths share the same conclusions. Departments and employees retain their own review histories.
