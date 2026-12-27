@@ -2,6 +2,8 @@
 
 English | [中文](portrait-ribbon.zh.md)
 
+1.0.32 · d3019a5. From staffing or hours, use PersonnelRollup in src/ScopeFacts.tsx to drill from unit to department and monthly employee evidence. Do not add the inclusive administrative services view twice. Unassigned people remain with their unit.
+
 1.0.31 · bd26f4b. Filter assignments by person under organizational capability. Show more after 15. scripts/scope-links-check.mjs verifies selection on return from a profile.
 
 1.0.30 · b7e13a2. scripts/roster-ui-check.mjs enters both units from the directory and checks role, work, feedback, results and effort on the existing five tabs.

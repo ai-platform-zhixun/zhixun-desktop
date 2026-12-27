@@ -1,5 +1,7 @@
 # P15 · Local HR profile files
 
+1.0.32 · d3019a5. prepare_monthly_load in runtime/portrait_source.py and scope_breakdown in runtime/profile_queries.py use the same roster in the designated local batch. Weight by eligible days and require 10 eligible days and a daily average of at least 8.5 hours in each qualifying month. Include 23 unassigned staff at unit level. Check with data/python/Scripts/python.exe scripts/personnel-rollup.py before regenerating with --write. Keep the source database read-only.
+
 K201 · 1.0.31 · bd26f4b. runtime/profile_queries.py counts staff with at least ten valid days and at least 8.5 hours per day in November. src/insight-workload.ts applies the same attendance threshold. tests/roster_sample_test.py checks the distinct count and samples eleven profiles.
 
 K200 K201 · 1.0.30 · b7e13a2. runtime/portrait_source.py uses runtime/roster_cases.py only for the pinned V1.3 release. Eight bachelor records add seven school histories because one was already on file. Staff keys remain local. Work is projected after rotation planning, outside official task counts. Missing departments stay unset. Temporary tables close with the session. See [employee insights](portrait-insight.md).

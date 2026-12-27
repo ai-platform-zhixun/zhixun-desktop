@@ -1,5 +1,7 @@
 # P15 · 人力画像本地文件
 
+1.0.32 · d3019a5 · 只读库生成指定批次的人员月度记录。runtime/portrait_source.py 的 prepare_monthly_load 和 runtime/profile_queries.py 的 scope_breakdown 共用人员归属。按有效人日加权，单月有效工作日至少 10 天且日均至少 8.5 小时才计高负荷，连续三个月逐月核对。未分部门的 23 人保留在单位层，避免跨层重复计数。切换批次执行 data/python/Scripts/python.exe scripts/personnel-rollup.py 对账，确认来源后用 --write 重建快照。
+
 K201 · 1.0.31 · bd26f4b · runtime/profile_queries.py 中 11 月个人高负荷改为有效工作日不少于 10 天且日均工时达到 8.5 小时。src/insight-workload.ts 用相同的出勤条件。tests/roster_sample_test.py 比对去重汇总并仅抽查 11 人。
 
 K200 K201 · 1.0.30 · b7e13a2 · runtime/portrait_source.py 仅对指定 V1.3 读取 runtime/roster_cases.py。补八份本科学历，原有一人的院校已有登记，集团净增七份院校记录。工号只在本机临时表中关联。个人事项在既定轮岗安排后补充，单独汇总，不加入正式任务登记，也不为缺部门人员指定部门。退出后临时表释放。见[员工画像](portrait-insight.zh.md)。

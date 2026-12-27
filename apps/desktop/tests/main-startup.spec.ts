@@ -373,6 +373,7 @@ vi.mock('../src/background-notice.ts', () => ({ DesktopBackgroundNotice: class {
 vi.mock('../src/desktop-pilot.ts', () => ({
   configureDesktopPilot: () => harness.pilot.active ? 'DCE SUPER HARNESS' : undefined,
   isDesktopPilotPreview: () => harness.pilot.localPreview,
+  isDesktopLocalHrPackage: () => false,
 }))
 
 function testManifestJson(): string {
