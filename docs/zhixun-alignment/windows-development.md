@@ -1,5 +1,7 @@
 # Windows desktop development preview
 
+P15 · [Analysis engine](portrait-local-data.md) · 2026-12-27. K201 · c08b629 · Zhixun uses local templates to draft tags and prompts, suggest fields, colors and samples, and check results before human approval. No model requests. Verified 20 scenarios on Windows Electron and offline Edge and Chrome, plus 207 plugin tests. Edge covered all 15 tags and 15 scoped copies. Source and offline file only.
+
 P15 · [Analysis engine](portrait-local-data.md) · 2026-12-27. K201 · 07153bd · Demo tags filter by meaning. Results show text and color when conditions match. Existing jobs keep their rules. Verified 17 scenarios on Windows Electron and offline Edge and Chrome, plus 204 plugin tests. Edge covered all 15 tags and 15 scoped copies. Source and offline file only.
 
 P15 · [Analysis engine](portrait-local-data.md) · 2026-12-27. K201 · 98cefb2 · The compact demo isolates drafts and schedules by tag, shows evidence before publication and filters insights by job. Verified 14 scenarios on Windows Electron and offline Edge and Chrome, plus 202 plugin tests. Edge covered all 15 tags and 15 scoped copies. Source and offline file only.

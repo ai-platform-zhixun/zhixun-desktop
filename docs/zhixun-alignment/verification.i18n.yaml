@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/verification.md
 /verification-log:
-  en: 245c04861ddece21
-  zh: 2da1fd11897a0f69
+  en: d6ae7bc2a255dd31
+  zh: 7ae386fe88b80500
 /verification-log/desktop-launch-menu-and-loopback-on-2026-12-24:
   en: 67a6ee89c76aa1ff
   zh: d05ea23ca309b514
