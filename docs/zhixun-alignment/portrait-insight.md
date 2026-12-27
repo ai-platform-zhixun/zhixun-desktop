@@ -2,6 +2,14 @@
 
 English | [中文](portrait-insight.zh.md)
 
+## K200 · 1.0.14 · 2fbfd47 · Organization and employee reading layout
+
+2026-12-27. Existing organization and employee entries retain the Zhixun logo, portraits and native chat. The profile shows the subject, characteristics and facts. An inset assessment below the Insights heading has its own summary-only control. The next row contains the four- or five-dimension menu and reading depth. Select a dimension, findings or questions from the menu or press Escape to dismiss it. Full text remains the default. Both depths share the same summaries, and individual sections can expand. This supersedes the combined headings, inline tags, side-by-side radar and task list, and the scroll distance ceiling introduced in 1.0.10.
+
+`src/LeaderBrief.tsx`, `src/leader.css` and `src/reading-density.css` separate section titles and actions, tags, summaries, charts, facts, recommendations and analysis links. Structure and staffing share a row. Organizational capability and workload each use a full row. Employee sections form two pairs followed by workload. Findings and concerns sit left of events, above a separate follow-up section. Dimensions stack when the reading area is at most 840 px wide. Seven cases, annual reviews, the nine dashboards and local answers remain intact. Chat follows the existing workspace breakpoint and can be collapsed for full-width reading.
+
+Run `npm.cmd run typecheck`, `npm.cmd test` and the executive, basis, insight, dimension-insights and ribbon checks in `scripts/portrait-electron.mjs` before updating the base and portrait hashes in F305. The wide view shows five judgments, the first pair of dimensions and the beginning of the charts. Check navigation, return, themes, questions, reports and evidence. No changes to base behavior, model calls, file permissions or H088 through H092. See [verification](verification.md) for the Windows preview. Web and Linux production remain unverified. Unreleased.
+
 ## K200 / K201 · 1.0.13 · 788a6de · Employee profiles
 
 Open a name from the directory or IT Department II. Gao Fan combines network engineering and an MBA. His three reviews show good, good and excellent. The added transaction test is his current contribution. Lin Mu leads a project after promotion. Zhou Yuanhang delivered an upgrade. Lin Jianing's prior results are separate from team coaching. Li An has two excellent reviews. Chen Yue is handing over responsibilities. Zhang Chen has onboarding records pending a first review. Other profiles use their own files. Both depths, reports, chat and native dashboards use matching evidence for education, assignments, qualifications, annual scores, recognition, feedback, effort and attendance.
