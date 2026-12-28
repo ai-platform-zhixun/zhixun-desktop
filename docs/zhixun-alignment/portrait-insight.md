@@ -1,5 +1,75 @@
 # People Insights · Standalone insights
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.55 · be8564a · The Windows integrated preview and standalone entry share data/engine. Normal startup checks the database files, source version, pins, installed version and client and service digests. preview-entry.spec.ts, preview-hr.spec.ts and package-windows-preview.spec.ts cover stale inputs and version and digest drift. Feichuang has 435 staff. Intelligent Products has 22 on record and 21 on duty.
+
+P15 · K197 K199 K200 H089 H091 · 1.0.55 · be8564a · Feichuang compares the O30 management plan with E21 appointments. Maternity leave occupies a post and reduces on-duty staff. Professional bands exclude managers and show separate roster and on-duty rates. The directory filters current skills and rotations. E37 links practice to education, external work and appointments. New departments omit year-on-year comparisons. This plugin adds the staffing module for the workforce card in 144b5d1. Each started block of 20 roster members permits a deputy. Planned shortfalls remain separate from funded vacancies. Intelligent Products has one director and one deputy as planned. Its professional bands span 4, 4 and 12 on the roster and 4, 4 and 11 on duty. Eighteen people rotated in from Data Products. Four specialist pages remain paused. Personal pay and benefits are absent.
+
+plugins/zx-hr-profile/runtime/portrait_v2.py · v2_staffing / v2_skill_history · src/StaffingEvidence.tsx · src/staffing.ts · src/PortraitSession.tsx · src/LocalRoster.tsx · Retain local roster permission and full digest checks. Omit references without O30 and skill stages without E37. Close read-only sessions after each request and reject invalid snapshots.
+
+be8564a · Standalone Windows checks passed type checking, 284 tests, 62 organizations, 1,114 profiles, both themes and the earlier monthly snapshot. Feichuang has 435 on the roster, 434 on duty, 30 deputy posts planned and 28 filled. Intelligent Products has 22 funded posts, 22 appointments and 21 people on duty. The default desktop preview is unchanged. Web and production remain unverified. Paired with RC2 b2efddf29. This applies only to the standalone plugin and the approved local database. Base switches, host permissions, plugin setup, default bundle and production interfaces are unchanged. The package excludes records, photos and databases.
+
+HR_VERIFY_SKILLS=1 · npm.cmd test · tests/verify-local-book.py · scripts/check-local-book.mjs · zx-hr-profile-1.0.55.tgz · SHA-256 3c84da136ff73bdae04aae4bc6f357e4486b544ec0cdd71885a47302ae74adc2
+
+be8564a · The RC2 catalog, ledger, six catalog tests and four bilingual checks passed. Comparison with the legacy checkout failed on the preview digest and high-water marks F315 / F317 and K199 / K201. This entry updates RC2 P15 only.
+
+P15 · K197 K199 K200 H089 H091 · 144b5d1 · The plugin preview compares units, departments and then roles. Workforce, operations and work precede the synthesis. Two workforce rows separate unstaffed posts and quota gaps from grade or age distribution. Monthly flows stay distinct. All four dimension entries remain with the previous content paused. Green rows state the observed distribution. Yellow rows identify an unstaffed role, shortages, surpluses or a grade or age issue. Each row opens its own evidence. Headcount cannot establish review assignments.
+
+src/OrgDashboard.tsx TeamRow, src/org-reading.ts diagnose and staffingSignal, src/focus-reading.ts organizationReply. Standalone use with authorized aggregates only. No new workbench, permission or lifecycle dependency.
+
+Offline snapshot and in-memory scenarios. 280 passed, two database checks skipped. Standalone Electron and Chrome verified both links, with five cases at ten widths in Chrome. F305 unchanged. No live database, Web or Linux acceptance. `node --test tests/insight-level.test.mjs tests/organization-navigation.test.mjs tests/focus-reading.test.mjs` · `scripts/profile-focus-check.mjs`
+
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.53 · [Windows RC2](portrait-pack.md)
+
+P15 · 1.0.53 · 57249d6 · F305 K197 K199 K200 H089 H091. Windows RC2 opens on organization structure and staffing. Selecting Feichuang in the left tree only changes the departments on the right. Compare approved posts, assignments and targets by year. Check responsibilities, composition and succession. Other organization dimensions are hidden. The first large icon opens profile chat. The shared generation screen covers loading.
+
+Smart Products opens on 2027. Changing the year changes the target only. Approved and staffed counts are 20. The 2026 to 2028 targets are 20, 40 and 50. Evaluation has the largest relative increase from 2 to 10. Application engineering adds the most people, from 10 to 20. Review responsibilities and mentoring. Tenure, age, gender and party membership describe groups and cannot establish a problem alone. Details retain the grouping.
+
+Plugin 57249d6 passed 272 tests with the synthetic snapshot, standalone Electron and 15 viewport widths. Candidate integrated-ppN5Kk and menu option 1 match SHA-256 03a8b44ed085f748366943f695bc434f1de81037fd727a598685eff32b22eba8. Checks cover 7 units, 16 departments, 4 roles, 3 years, 4 staff groupings, chat, 7 employee dimensions and cleanup. Web and Linux await validation. Development only.
+
+P15 · 1.0.54 · 5f6c062 · K197 K199 K200 H089 H091
+
+P15 · 1.0.54 · 5f6c062 · Windows standalone profiles show annual plans, approved staffing and aggregate leave. Feichuang had 433 employees in November and added two in December. Check initiatives and funded posts under structure, then titles, grades, hires and availability under staffing. The seven employee dimensions retain existing access checks. Keep the two views from 57249d6. Retain isolated monthly data and exclude the roster from packages.
+
+Source · HR_VERIFY_ANNUAL=1, tests/verify-local-book.py and scripts/check-annual-book.mjs. 275 tests, 62 organizations, 1,114 employee profiles and the standalone Electron entry passed. Approved and staffed positions both total 22, with 21 available. Validated preview-portrait.cmd --smoke on Windows. All 31 package entries exclude business databases, rosters and employee photos. Host permissions, platform switches and the default preview are unchanged. The integrated preview and Linux Web were unchanged.
+
+P15 · 1.0.49 · 1b33d82 · [Windows RC2](portrait-pack.md)
+
+P15 · 1.0.49 · 1b33d82 · F305 K197 K199 K200 H089 H091. The Windows RC2 preview shows staffing, workload and delivery followed by one synthesis. In-page navigation links to chart and text pairs for structure, composition and skills. Compare direct units or departments. Inspect roles and assignments within a department. The 1.0.50 through 1.0.52 roster and unit work plans stay in separate local previews.
+
+Department titles include the company. Occupancy uses authorized posts. Frozen posts reduce available capacity. Show vacancies and overages separately by role. Compare with last month and the same month last year, and benchmark workload against the group. Select a direct child in the chart. Demographic distributions are aggregate snapshots. Missing evidence does not trigger warnings.
+
+OrgDashboard.tsx, OrgSections.tsx and org-reading.ts evaluate local rules. E61 must exceed 110% in each of three months for sustained load. E63 flags at least three uncancelled trips in a month. O31 and E51 verify delivery. O32 and O33 detect overlapping assignments. Leave missing history empty. Omit rings for zero denominators. Follow-up retains the existing chat route.
+
+P15 · 1.0.52 · 77cfd35 · K197 K199 K200 H089 H091. The local head office roster keeps only employees with photos and unambiguous names. Both conflict groups are identified before filtering. Rows without photos, test accounts and all members of those groups are excluded. One local roster retains original records and photos by ID. Other units are unchanged.
+
+The 1.0.52 standalone Windows preview passed type checks, 268 tests and Electron verification. Checks covered all 337 photos, 1,081 employee profiles and 62 organizations. Requests for profiles and photos for 34 excluded IDs were rejected. No changes to the base, F305 preload or model access. Integrated desktop and Web/Linux checks are pending. Unreleased.
+
+P15 · 1.0.51 · f489e09 · K197 K199 K200 H089 H091. Feichuang retains 402 employees across 17 departments. The 36-person platform team handles cloud migration. Eight staff in Quality Control own process quality, efficiency and release review. Open priorities to inspect team commitments and handoffs.
+
+The 1.0.51 Windows standalone preview passed type checks, 268 tests and Electron checks for 17 priorities, 18 deliveries and 11 handoffs. Head-office records and photos are unchanged. No changes to the base, F305, permissions or models. Integrated desktop, Web and Linux verification remain open. Unreleased.
+
+P15 · 1.0.50 · b3096de · K197 K199 K200 H089 H091. The standalone Windows preview opens the employee roster from Home. Five units remain. Head-office records use distinct IDs with original photos and history. Flag namesakes for review and leave missing fields blank. The interface and reports omit dataset labels. Group totals cover verified staff and departments.
+
+The 1.0.50 standalone preview passed type checks, 268 tests and the Electron roster check. Verified 1,115 profiles, 62 organizations and byte equality for 346 photos. Local access only. No personal records in the archive. F305, base, default menu and model permissions are unchanged. Integrated desktop, Web, Linux production and release are pending.
+
+P15 · 1.0.47 · 4e77fe7 · Windows RC2 · [Windows RC2](portrait-pack.md)
+
+P15 · 1.0.47 · 4e77fe7 · Windows RC2 · F305 K197 K199 K200 H089 H091. Includes 1.0.46 annual planning and succession. Three cards lead to direct unit comparisons. Selecting a topic shows its evidence. Organization views drop the depth toggle, four-dimension dropdown and global mode selector. Employee views, chat and reports retain their controls.
+
+Groups compare direct units. Units compare their departments. Department topics show deliveries, role and age composition, capabilities, attendance and workload. Cards and the rail share one selection. At 1050 px or less navigation moves above the results, with two rows at 570 px or less. Counts show inflow and exits. Rings show on-time work and mutually exclusive shares. Bars compare overlapping skills and a line shows six months of effort. No share appears with a zero denominator.
+
+a69fe36 introduced O16 through O19 and O25 for responsibilities and annual plans. Succession uses assignment evidence and authorization. 1.0.47 reuses this runtime and local batch validation. src/OrgTopics.tsx, OrgComparison.tsx, OrgInsights.tsx and PortraitSession.tsx switch within the loaded response. LeaderBrief.tsx keeps the employee controls. No new interface or permission.
+
+P15 · 1.0.48 · e669801 · K197 K199 K200 H089 H091. The standalone plugin shows responsibilities, reporting lines and independent testing handoffs. Staffing uses seats and active appointments. The roster searches declared skills. The capability view checks evidence for each person and skill. The annual plan from 1.0.46 and navigation from 1.0.47 remain available.
+
+1.0.48 standalone verification on Windows passed 268 tests, 72 organizations and 1,532 employees. Electron showed four stability testing claims in the second testing department and no independent evidence for that skill. Verified startup and read-only digest. No F305 pilot pin change. Linux browser and release checks remain open.
+
+P15 · 1.0.45 · 88e14b9 · K197 K198 F305 · [Windows preview](portrait-pack.md)
+
+Use the second design selected by the user. Architecture, a sunlit atrium and bookshelves open the group profile, employee roster and HR knowledge base. The full buttons accept clicks and keyboard activation. Keep titles and actions as text. Small windows place the title at the bottom and hide the secondary action. Dark fallback colors preserve legibility. Both themes use one local image with the existing style lifecycle. The architecture and figures are illustrative.
+
+Keep the organization chart, navigation tree, profile drill-down and chat. H089 and H091 retain read-only access, data, server digest, identity and permissions. The desktop shortcut and sidebar mark stay unchanged. Standalone Electron checks cover six widths from 320 through 1440 pixels. Version 1.0.44 below continues to define the remaining profile behavior.
+
 P15 · 1.0.44 · 36e33c4 · K197 K199 K200 K201 H089 H091 · [Windows preview](portrait-pack.md)
 
 Leaders first review monthly changes and decide which unit to consult. The centered twin-tower title leads directly to movement, delivery and operations. Remove the earlier organization metrics and tag strip. Select a card heading to change the comparison below. The group sees seven direct units. Feichuang sees its fourteen departments. Open a department to check staffing, scheduling conflicts, independent experience and potential cover. Brief and detailed assessments follow the first group of cards. Employee profiles keep their own summary.

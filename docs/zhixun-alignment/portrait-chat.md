@@ -1,5 +1,11 @@
 # P15 · Scoped portrait conversation
 
+P15 · K197 K199 K200 H089 H091 · 144b5d1 · [Workforce preview](portrait-insight.md) · Green rows state the observed distribution. Yellow rows identify an unstaffed role, shortages, surpluses or a grade or age issue. Each row opens its own evidence. Headcount cannot establish review assignments. Standalone use with authorized aggregates only. No new workbench, permission or lifecycle dependency.
+
+P15 · F305 K197 K199 K200 H089 H091 · [Organization structure and staffing](portrait-insight.md) · 1.0.53 · 57249d6
+
+src/ProfileDialogue.tsx reuses the existing profile conversation. The first action opens chat on the left with suggestions, free text, stop, new thread, collapse and resume. A new profile clears answers. The demo answers locally from loaded information. Models, permissions and dependencies are unchanged.
+
 P15 · K199 K200 H089 · 1.0.41. Chat in `ProfileRibbon.tsx` controls the current conversation. Insights returns to the reading page. `Organization.tsx` targets the active chat panel. Report mode hides chat and restores it on exit. Traditional dashboards do not add chat. More exposes applicable notes, refresh, regeneration and topics. Permissions, cancellation, clearing, recovery and resource cleanup stay unchanged. `profile-height` checks focus, collapse, report restoration and suggested questions.
 
 P15 · K199 H090 H092 · 1.0.40 · 92859db. The new layout reuses existing conversations, scope, identity and presentation permissions. `HR_LAYOUT=profile-height` checks chat entry on both profiles, stop, clear, follow-up, collapsing, presentation restoration and short dark windows. The checks use demo answers without a production model.

@@ -1,5 +1,15 @@
 # Web 与桌面端版本基线
 
+P15 · K197 K199 K200 H089 H091 · 144b5d1 · [组织画像单插件验收](portrait-insight.zh.md) · 2026-12-28。RC2 5068a02bd，插件 db2891d、ad9562a、144b5d1。独立验证，不更换 F305 的 1.0.53。Web 当前检出 fb22d56970f8，跟踪目标 origin/release-0.0.1 的本地记录 c9d271c4ca7b，DSH 9c4c950c8036，源码树 9b84a48b0231。本轮无 Web 变更，生产未验。
+
+P15 · F305 K197 K199 K200 H089 H091 · [智能产品部双维](portrait-insight.zh.md) · 2026-12-28。Windows RC2 96e806b54 与插件 57249d6 的 1.0.53 默认预览 integrated-ppN5Kk。并行插件 1.0.54 5f6c062 与台账 cdea47b90 仅对应本机独立入口。仅开发验收，未发布。Web 本机 feat/office-history-web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，官方树 9b84a48b。Web 与 Linux 未验。
+
+P15 · F305 K197 K199 K200 H089 H091 · [队伍、运行与交付](portrait-insight.zh.md) · 2026-12-28。Windows RC2 构建基线 be6a502af，插件 b3d99f8、1b33d82。默认开发预览 1.0.49 integrated-FiyeL3。并行 1.0.50 至 1.0.52 独立预览保留。Web 本机 feat/office-history-web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，官方树 9b84a48b。此次未更改 Web，Linux 后端待验。
+
+P15 · F305 K197 K199 K200 H089 H091 · [洞察导航](portrait-insight.zh.md) · 2026-12-28。RC2 桌面构建基线 76c49a947，插件 a69fe36 后接 4e77fe7。Web 本机 feat/office-history-web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，官方树 9b84a48b。仅 Windows 开发预览，未变更 Web，Linux 后端待验。
+
+P15 · K197 K198 F305 · [光影入口](portrait-insight.zh.md) · 2026-12-28。Windows RC2 构建基于 165dc8521，公共插件 88e14b9（1.0.45）。Web 本机 feat/office-history-web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，官方源码树 9b84a48b。Windows 开发预览，Web 未改，生产适用性待验。
+
 P15 · K197 K200 H089 H091 F296 F305 · [分层画像](portrait-insight.zh.md) · 2026-12-28。Windows RC2 构建基于 1e467cadd，公共插件 36e33c4（1.0.44）接续 ad3fa58（1.0.43）。Web 本机 feat/office-history-web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，官方源码树 9b84a48b。此次仅桌面开发预览，Web 无改动，浏览器与 Linux 生产环境待验。
 
 P11 · K093 · [数图首页](../../plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md) · 2026-12-28。Windows RC2 基于 5ae879851，数图 1.8.126。Web 本机 fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，官方树 9b84a48b。沿用已有宿主面板接口，Web 与 Linux 生产环境未变更。

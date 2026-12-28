@@ -1,5 +1,31 @@
 # P15 · Windows 人力画像打包
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.55 · be8564a · Windows 综合预览与独立入口共用共享插件 data/engine。默认启动核对数据库文件、源码、预装清单、包内版本及客户端与服务端摘要。 preview.cmd · apps/desktop/scripts/preview-hr.ts · verifyPreviewPeople 在清空或启动前检查，异常退出并释放临时目录。 先更新插件和 scripts/zhixun-hr-preview.json，再验收候选和菜单 1。保留本机库和标签，月报仅显式测试。 Windows RC2 integrated-SprScJ 与默认程序 SHA-256 均为 7744658e127cdc2e2394e2ddf68e11c250b0e711dd34b9c1fc2f17a212755308。8 项预装与菜单 1 已核对。插件主分支合并 563a963。本机开发验收，Web 和 Linux 生产未验收。
+
+P15 · F305 K197 K199 K200 H089 H091 · [智能产品部的岗位设置与人员配置](portrait-insight.zh.md) · 1.0.53 · 57249d6
+
+按顺序使用插件 57249d6a5a53ecff0af97bd04bc7362365665def、Windows RC2 96e806b54 与本次预装清单。scripts/zhixun-hr-preview.json 固定归档 85a81294ad1de60158eb7439527fda73f668a405a68de67d25d27ff9fea71c23。不随包交付数据和规划原件，保留上一版 1.0.49。并行的 1.0.54 及十二月本机数据仅用于独立入口。
+
+插件 57249d6 含合成月报 272 项、独立 Electron 与 15 种宽度通过。综合候选 integrated-ppN5Kk 与默认菜单 1 摘要一致 03a8b44ed085f748366943f695bc434f1de81037fd727a598685eff32b22eba8。核对 7 家单位、飞创 16 个部门、4 类岗位、3 年目标、4 种人员分组、智询、员工七维与退出释放。Web 和 Linux 待验，未发布。
+
+P15 · F305 K197 K199 K200 H089 H091 · [组织画像的队伍、运行与交付](portrait-insight.zh.md) · 1.0.49 · 2026-12-28
+
+Windows RC2 构建基线 be6a502af。插件 6ecb8cd 后接 b3d99f8 和 1b33d82。锁定 1.0.49，归档 SHA-256 966f458c61daed88742a3c715c59c4fe66388af8d928844768e7a858fb2b0b43。复测页底定位后签收 integrated-FiyeL3。仅本机月报目录换用 55 表合成数据，保留 1.0.47 及其 53 表样本配套回退。并行 1.0.50 至 1.0.52 及其数据不进入本次整机。
+
+插件 b3d99f8、1b33d82 的 268 项测试与独立 Electron 通过。55 表合成样本覆盖 72 个组织，224 次定位通过。综合候选 integrated-FiyeL3 和菜单 1 验证相同摘要 67bf7cdd58614144bcaae99d334ff6210da32f71a82fe8ea4fd1c1baed33dc4f。Windows 开发预览已签收，Web 与 Linux 待验，未发布。
+
+P15 · F305 K197 K199 K200 H089 H091 · [组织智询洞察按主题导航](portrait-insight.zh.md) · 2026-12-28
+
+基线 76c49a947。年度规划 a69fe36 对应 1.0.46，先验收候选 SHA-256 da26ba84454a06920a83a2dd3761061eb1b0017245f91ceed3c080b2c1313501。再用 4e77fe7 的 1.0.47 归档 b62c7f0efbd421cf701c9ccd1175f0fa1add53e5b20340a2b2449c3f713400e7，以 scripts/zhixun-hr-preview.json 固定客户端与 21 项技能摘要。通过同一 Windows 综合打包流程验收后替换默认程序，保留 1.0.45 与原月报恢复点。3bf1860 仅更新回归脚本。1.0.48 独立插件未装入此包。
+
+插件 268 项测试与独立 Electron 通过。1.0.46 综合候选 integrated-OzzQWL 先验收年度规划。1.0.47 在 Windows RC2 integrated-q6QIdV 及默认菜单 1 复验三卡、按期率、主题和下钻。仅开发预览，未发布，Web 与 Linux 待验。 SHA-256 46a3969c476f135618a1443d34c926c93531ee7f17366cae52aae3aebefa8ff2.
+
+P15 · 1.0.45 · [光影入口](portrait-insight.zh.md) · F305 K197 K198
+
+公共插件 88e14b9 在 Windows RC2 桌面基线 165dc8521 上装配。scripts/zhixun-hr-preview.json 固定归档 bd8b7d053d5b06d384baf646613ae9a13817f3c487e785f43d12a5b3b5630abd 和客户端 1fce6451d0517adb097530e6cd523ecb2787681604f9785ab3fe4bfd8822b4de。index.js 与 1.0.44 相同。保留 18 个入口和维度名称及 21 份技能。用 npm.cmd run pack:release --offline 生成标准归档，再在桌面根目录用 pnpm run package:desktop:win:x64:pilot 构建综合预览。保留本机数据与原默认回退包。单独安装不需要其他工作台。
+
+266 项插件测试，独立窗口六种宽度。Windows RC2 integrated-vIckoJ 候选和默认菜单 1 均核对单份图像、三个入口、组织四维和员工七维。仅开发预览，未发布。 实际安装程序 SHA-256 为 9ebbc770485bd6288b7ff43284a449163e46358e7e284beaad82b34f22b902d0。在候选和默认应用的 app.asar 中核对 src/entry-light.png 的字节在客户端仅出现一次。使用 HR_VERIFY_LIGHT_ENTRY=1 运行 portrait-v2-check.mjs 复核按钮、三幅图片、花名册、知识库和组织返回。沿用 1.0.44 的数据配置及签收流程。
+
 P15 · 1.0.44 · [分层画像](portrait-insight.zh.md) · F296 F304 F305 K197 K198 K200 H089 H091
 
 插件 ad3fa58（1.0.43）先完成 integrated-nJehub 整机复验，上一默认包 integrated-0854MO 已签收。随后同步 36e33c4（1.0.44）及 scripts/zhixun-hr-preview.json。保留 1.0.43 的 V2 单包校验，标准包 SHA-256 为 ac04c17f361be82d9bf59ed50e5288fdb5efac57f8e44a2080373cea5e7977b2。装配检查 18 个名称、21 份技能和客户端及服务端文件摘要。旧头像包不参与选择。独立插件不依赖办公和数图。正式预装未修改。

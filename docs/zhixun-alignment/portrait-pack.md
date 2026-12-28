@@ -1,5 +1,31 @@
 # P15 · Windows packaging for People Insights
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.55 · be8564a · The Windows integrated preview and standalone entry share data/engine. Normal startup checks the database files, source version, pins, installed version and client and service digests. preview.cmd · apps/desktop/scripts/preview-hr.ts · verifyPreviewPeople runs before reset or launch and releases staging on failure. Update the shared plugin and scripts/zhixun-hr-preview.json first. Verify both candidate and menu option 1. Preserve local data and tags. Monthly fixtures require explicit selection. Windows RC2 integrated-SprScJ and the default executable match SHA-256 7744658e127cdc2e2394e2ddf68e11c250b0e711dd34b9c1fc2f17a212755308. Eight plugins and menu option 1 verified. Plugin main merge 563a963. Local development only. Web and Linux production remain unverified.
+
+P15 · F305 K197 K199 K200 H089 H091 · [Organization structure and staffing](portrait-insight.md) · 1.0.53 · 57249d6
+
+Use plugin 57249d6a5a53ecff0af97bd04bc7362365665def with Windows RC2 96e806b54 and the updated pins. scripts/zhixun-hr-preview.json fixes archive 85a81294ad1de60158eb7439527fda73f668a405a68de67d25d27ff9fea71c23. The package excludes source data and planning files. Keep 1.0.49 for rollback. Parallel 1.0.54 and its December records remain standalone.
+
+Plugin 57249d6 passed 272 tests with the synthetic snapshot, standalone Electron and 15 viewport widths. Candidate integrated-ppN5Kk and menu option 1 match SHA-256 03a8b44ed085f748366943f695bc434f1de81037fd727a598685eff32b22eba8. Checks cover 7 units, 16 departments, 4 roles, 3 years, 4 staff groupings, chat, 7 employee dimensions and cleanup. Web and Linux await validation. Development only.
+
+P15 · F305 K197 K199 K200 H089 H091 · [Staffing, workload and delivery in organization profiles](portrait-insight.md) · 1.0.49 · 2026-12-28
+
+Windows RC2 build baseline be6a502af. Plugin revisions 6ecb8cd, b3d99f8 and 1b33d82. Pin 1.0.49 archive SHA-256 966f458c61daed88742a3c715c59c4fe66388af8d928844768e7a858fb2b0b43. Retested end-of-page navigation before accepting integrated-FiyeL3. Only the local monthly data path uses the 55-table fixture. Retain 1.0.47 with its 53-table fixture for rollback. Exclude the independent 1.0.50 through 1.0.52 builds and their local data.
+
+All 268 plugin tests and standalone Electron checks passed for b3d99f8 and 1b33d82. The synthetic 55-table fixture covered 72 organizations and 224 navigation actions. integrated-FiyeL3 and menu option 1 matched SHA-256 67bf7cdd58614144bcaae99d334ff6210da32f71a82fe8ea4fd1c1baed33dc4f. Accepted for Windows development. Web and Linux remain unverified. Unreleased.
+
+P15 · F305 K197 K199 K200 H089 H091 · [Topic navigation in organization insights](portrait-insight.md) · 2026-12-28
+
+Baseline 76c49a947. Tested the a69fe36 annual planning candidate for 1.0.46 with SHA-256 da26ba84454a06920a83a2dd3761061eb1b0017245f91ceed3c080b2c1313501. Next, scripts/zhixun-hr-preview.json pins the 4e77fe7 archive b62c7f0efbd421cf701c9ccd1175f0fa1add53e5b20340a2b2449c3f713400e7 for 1.0.47, including the client and 21 skill files. Verified the integrated Windows installer before promotion. Kept the previous 1.0.45 package and monthly snapshot for rollback. 3bf1860 changes test scripts only. The standalone 1.0.48 plugin is outside this package.
+
+All 268 plugin tests and standalone Electron checks passed. The 1.0.46 integrated-OzzQWL candidate verified annual planning first. Windows RC2 integrated-q6QIdV and default menu option 1 verified three cards, on-time delivery rate, topics and drill-down for 1.0.47. Development preview only. Web and Linux remain unverified. SHA-256 46a3969c476f135618a1443d34c926c93531ee7f17366cae52aae3aebefa8ff2.
+
+P15 · 1.0.45 · [Photo entry cards](portrait-insight.md) · F305 K197 K198
+
+Pair plugin 88e14b9 with the Windows RC2 desktop baseline 165dc8521. scripts/zhixun-hr-preview.json pins archive bd8b7d053d5b06d384baf646613ae9a13817f3c487e785f43d12a5b3b5630abd and client 1fce6451d0517adb097530e6cd523ecb2787681604f9785ab3fe4bfd8822b4de. The index.js digest matches 1.0.44. Keep all 18 labels and 21 skill files. Run npm.cmd run pack:release --offline in the plugin, then pnpm run package:desktop:win:x64:pilot in the desktop root. Preserve local data and the previous default for rollback. The plugin has no dependency on other workbenches.
+
+266 plugin tests and six standalone widths. Windows RC2 integrated-vIckoJ candidate and default option 1 verified one image, three entries and all four organization and seven employee dimensions. Unreleased development preview. Installer SHA-256 is 9ebbc770485bd6288b7ff43284a449163e46358e7e284beaad82b34f22b902d0. Checked one copy of src/entry-light.png in both installed clients under app.asar. Run portrait-v2-check.mjs with HR_VERIFY_LIGHT_ENTRY=1 to check buttons, three panels, the roster, the knowledge base and return navigation. Keep the 1.0.44 data and acceptance workflow.
+
 P15 · 1.0.44 · [Organization profiles](portrait-insight.md) · F296 F304 F305 K197 K198 K200 H089 H091
 
 First verify ad3fa58 (1.0.43) in integrated-nJehub. The previous default integrated-0854MO was accepted. Then pair 36e33c4 (1.0.44) with scripts/zhixun-hr-preview.json. Keep the V2 single archive check. The standard SHA-256 is ac04c17f361be82d9bf59ed50e5288fdb5efac57f8e44a2080373cea5e7977b2. Verify 18 labels, 21 skill files and both client and server digests. Older photo builds are excluded. The plugin runs independently of Office and Visual Workbench. Production preinstallation is unchanged.

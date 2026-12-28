@@ -1,5 +1,21 @@
 # 核查与验收记录
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.55 · be8564a · preview-entry.spec.ts、preview-hr.spec.ts 和 package-windows-preview.spec.ts 验证旧库、版本及摘要偏差。飞创 435 人，智能产品部在册 22、在岗 21。 Windows RC2 integrated-SprScJ 与默认程序 SHA-256 均为 7744658e127cdc2e2394e2ddf68e11c250b0e711dd34b9c1fc2f17a212755308。8 项预装与菜单 1 已核对。插件主分支合并 563a963。本机开发验收，Web 和 Linux 生产未验收。
+
+P15 · K197 K199 K200 H089 H091 · 144b5d1 · [人员队伍两行提示](portrait-insight.zh.md) · 离线快照与内存样本。280 项通过，2 项库测试跳过。单独 Electron 和 Chrome 验证两行跳转，5 个场景各 10 种宽度。未切换 F305 默认预览，未验实时库、Web 或 Linux。 `node --test tests/insight-level.test.mjs tests/organization-navigation.test.mjs tests/focus-reading.test.mjs` · `scripts/profile-focus-check.mjs`
+
+P15 · F305 K197 K199 K200 H089 H091 · [智能产品部的岗位设置与人员配置](portrait-insight.zh.md) · 1.0.53 · 57249d6
+
+运行 npm.cmd test 时设 HR_VERIFY_V2=1 并指向合成月报。HR_LAYOUT=portrait-v2 验证独立入口。package-windows-preview.spec.ts 核对预装。整机按菜单 0 和 1 复查，保留用户数据。旧检出台账的预览摘要和编号与 RC2 已有差异。
+
+插件 57249d6 含合成月报 272 项、独立 Electron 与 15 种宽度通过。综合候选 integrated-ppN5Kk 与默认菜单 1 摘要一致 03a8b44ed085f748366943f695bc434f1de81037fd727a598685eff32b22eba8。核对 7 家单位、飞创 16 个部门、4 类岗位、3 年目标、4 种人员分组、智询、员工七维与退出释放。Web 和 Linux 待验，未发布。
+
+P15 · F305 K197 K199 K200 H089 H091 · 2026-12-28 · [组织画像的队伍、运行与交付](portrait-insight.zh.md) · 1b33d82 · 插件 b3d99f8、1b33d82 的 268 项测试与独立 Electron 通过。55 表合成样本覆盖 72 个组织，224 次定位通过。综合候选 integrated-FiyeL3 和菜单 1 验证相同摘要 67bf7cdd58614144bcaae99d334ff6210da32f71a82fe8ea4fd1c1baed33dc4f。Windows 开发预览已签收，Web 与 Linux 待验，未发布。 测试二部在岗和核定均为 22，两个岗位分别多 1 与少 1。智能产品部两项交付排期冲突。交割部年龄构成及产业部差旅可回查。
+
+P15 · F305 K197 K199 K200 H089 H091 · 2026-12-28 · [组织智询洞察按主题导航](portrait-insight.zh.md) · 4e77fe7 · 插件 268 项测试与独立 Electron 通过。1.0.46 综合候选 integrated-OzzQWL 先验收年度规划。1.0.47 在 Windows RC2 integrated-q6QIdV 及默认菜单 1 复验三卡、按期率、主题和下钻。仅开发预览，未发布，Web 与 Linux 待验。 Chrome 离线实样核对 13 种宽度，70 个组织切换 280 次，旧版另查员工 360。开发菜单未执行重置。
+
+P15 · F305 K197 K198 · 2026-12-28。266 项插件测试，独立窗口六种宽度。Windows RC2 integrated-vIckoJ 候选和默认菜单 1 均核对单份图像、三个入口、组织四维和员工七维。仅开发预览，未发布。 安装程序 SHA-256 为 `9ebbc770485bd6288b7ff43284a449163e46358e7e284beaad82b34f22b902d0`。H089 H091 未修改，服务端摘要相同。候选和默认预览均正常退出，临时目录释放，见[光影版核验](portrait-pack.zh.md)。
+
 P15 · F296 F305 K197 K198 K199 K200 K201 H089 H091 · 2026-12-28。桌面 Windows RC2 综合候选 integrated-zaBpvW 与默认菜单 1 实测 1.0.44（36e33c4），安装程序 SHA-256 为 `b4f985383f4ade8aabb12030252e0fc2e5e940f5c2aecf30915f8444cecbba3f`。集团三卡切换后查看七家单位，飞创列十四部门，智能产品部核实人员，员工七维返回通过。临时解压目录已释放。未发布。见[分层画像及验收](portrait-pack.zh.md)。旧线镜像与 RC2 既有编号和预览摘要不一致，跨检出检查单列，未改旧线。
 
 A01 · F138 · 2026-12-28 · 桌面 1e467cadd。Windows x64 0.3.0-rc.2 开发预览 SHA-256 `81db9310f8594e86a8ef13b376e374e0d005baa9fec1836dfd946d66a6c4eb0f`。实机明暗两种主题下文字与输入框中心均为 776.67 CSS 像素，误差小于 0.01。重启核对欢迎页和上次会话，草稿、技能、文档首页和人力入口通过。按要求未运行数图功能用例。验收脚本补充响应类型检查。浏览器一次重连，独立复验通过，脚本静态检查通过。员工安装、Web 和 Linux 后端未变。

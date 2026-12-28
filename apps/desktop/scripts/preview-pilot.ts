@@ -12,6 +12,7 @@ import { desktopTargetBuildPaths, WINDOWS_PILOT_PREVIEW_TOOLS } from './desktop-
 import { resolveDesktopPilotPackage } from './desktop-pilot.mjs'
 import { createPilotWorkspace } from './pilot-cleanup.ts'
 import { desktopPilotDeliveryInstaller, desktopPilotInstallerHash, desktopPilotPreviewArchiver } from './pilot-delivery.ts'
+import { verifyPreviewPeople } from './preview-hr.ts'
 import { archivePreviewData, isolatedAcceptancePreviewRoot } from './preview-pilot-data.ts'
 import { assertDesktopPilotDrive } from '../src/desktop-pilot.ts'
 import { markLegacyPreviewHandled, migrateLegacyPreviewData } from './legacy-preview-data.ts'
@@ -141,6 +142,8 @@ async function launchPreview(): Promise<void> {
       || manifest.dshDesktopReleasePreviewData !== true) {
       throw new Error('This installer does not support isolated release previews. Build the current Windows pilot first.')
     }
+    const hrVersion = await verifyPreviewPeople(process.env, archive)
+    if (hrVersion) console.log('Verified desktop HR ' + hrVersion + ' with the standalone data/engine pair')
     if (mode === 'reset') {
       if (await windowsPreviewActive()) throw new Error('请先退出正在运行的预览，再清空预览数据。')
       const backup = await archivePreviewData(previewRoot)

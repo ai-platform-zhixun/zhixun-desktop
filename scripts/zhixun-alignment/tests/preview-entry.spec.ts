@@ -25,6 +25,7 @@ void test('F296 linked preview uses local delivery and respects explicit setting
       mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, '')
     }
+    writeFileSync(join(dirname(data), 'package.json'), '{}')
     copyFileSync(resolve('preview.cmd'), join(checkout, 'preview.cmd'))
     const scripts = join(checkout, 'apps', 'desktop')
     mkdirSync(scripts, { recursive: true })
@@ -34,6 +35,8 @@ void test('F296 linked preview uses local delivery and respects explicit setting
       'echo key=%ZHIXUN_MARKET_PUBLIC_KEY_FILE%',
       'echo data=%ZHIXUN_HR_DATA_DIR%',
       'echo python=%ZHIXUN_HR_PYTHON%',
+      'if defined PREVIEW_TEST_FALLBACK echo fallback=%ZHIXUN_HR_PREVIEW_FALLBACK%',
+      'if defined PREVIEW_TEST_FALLBACK echo project=%ZHIXUN_HR_PREVIEW_PROJECT%',
       'echo args=%*',
       'exit /b 0',
     ].join('\r\n'))
@@ -53,8 +56,14 @@ void test('F296 linked preview uses local delivery and respects explicit setting
     assert.ok(run(['--menu'], {}).includes('data=' + data), 'A partial monthly pair must not be selected')
     writeFileSync(join(monthly, 'engine', 'hr-profile.duckdb'), '')
     assert.deepEqual(run(['--menu'], {}), [
-      'repo=' + server, 'key=' + key, 'data=' + monthly, 'python=' + python, 'args=--menu --installer "' + installer + '"',
+      'repo=' + server, 'key=' + key, 'data=' + data, 'python=' + python, 'args=--menu --installer "' + installer + '"',
     ])
+    for (const args of [['--direct'], ['--menu'], []]) {
+      const result = run(args, { PREVIEW_TEST_FALLBACK: '1', ZHIXUN_HR_PREVIEW_FALLBACK: '1' })
+      assert.ok(result.includes('data=' + data), 'Desktop and standalone must share the active HR database')
+      assert.ok(result.includes('project=' + dirname(data)), 'The default preview must verify the packaged HR plugin')
+      assert.ok(result.includes('fallback=0'), 'An inherited fallback cannot override the active pair')
+    }
     assert.ok(run(['--menu'], { ZHIXUN_HR_DATA_DIR: data }).includes('data=' + data))
     const selectedData = join(root, 'selected HR data')
     const selectedPython = join(root, 'selected Python', 'python.exe')

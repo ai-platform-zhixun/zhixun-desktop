@@ -1,5 +1,5 @@
 {
-  "source": "36e33c4cb7819fb0a60300f39dfb2b869b43dbdd",
+  "source": "be8564abb77f74b4a8bb59e6352da395640a1df9",
   "views": [
     "组织画像",
     "组织结构",
@@ -18,7 +18,22 @@
     "人力知识库",
     "组织结构图",
     "左侧导航",
-    "大连商品交易所集团画像"
+    "大连商品交易所集团画像",
+    "岗位规划年度",
+    "年度规划",
+    "人员队伍",
+    "在册",
+    "实际在岗",
+    "专业职级",
+    "现岗技能",
+    "轮岗经历",
+    "画像对话",
+    "输入当前画像的问题",
+    "智能生成中",
+    "与上月比",
+    "与去年同期比",
+    "党员分布",
+    "查看整体判断"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -44,11 +59,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.44",
-    "sha256": "ac04c17f361be82d9bf59ed50e5288fdb5efac57f8e44a2080373cea5e7977b2",
+    "version": "1.0.55",
+    "sha256": "3c84da136ff73bdae04aae4bc6f357e4486b544ec0cdd71885a47302ae74adc2",
     "files": {
-      "dist/client.js": "6d338d69a650f6aa1c9635f87b5483b8ea88edaccfdace37574f5c63c23974ed",
-      "dist/index.js": "575d4a729c89d59cc4ca3dc34160f481887d81f2597dcf110dbf58efb33b5bbe"
+      "dist/client.js": "90f60d83fdbe9b4883d1aeebc2053a0da98c1474a0e0174d6a1cd35f14a76860",
+      "dist/index.js": "4113d772d23d8fbcc678c193b5101b0dfab307bce11cf8577fe21898704ba88b"
     }
   }
 }

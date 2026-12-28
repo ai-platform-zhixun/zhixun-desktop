@@ -1,14 +1,24 @@
 # Zhixun customizations
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.55 · be8564a · [Shared Windows preview and standalone data](portrait-pack.md)
+
+P15 · K197 K199 K200 H089 H091 · 144b5d1 · [Workforce preview](portrait-insight.md) · UI preview only. The packaged default remains 1.0.53.
+
 P11 · K093 · H016 H035 · [Visual Workbench home](../../plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md) · [PRD](../../plugin-project/zx-visual-workbench/docs/PRODUCT-REQUIREMENTS.md)
 
 A02, A04, A05, P01 · [Desktop Home and plugin navigation](desktop-home.md)
+
+P15 · F305 K197 K199 K200 H089 H091 · [Organization structure and staffing](portrait-insight.md) · 1.0.53 · 57249d6
 
 P15 · [Local files 0.1.49](portrait-local-data.md)
 
 C02 · F054 · F306–F314 · H008–H009　[OpenCode Go development preview](opencode-go.md)　MiMo remains the default. Chat and workbenches can select DeepSeek V4.1 Flash.
 
-P15 · K197 K200 · [Organization profiles and direct unit comparisons](portrait-insight.md) · 1.0.44 · 36e33c4
+P15 · F305 K197 K199 K200 H089 H091 · [Staffing, workload and delivery in organization profiles](portrait-insight.md) · 1.0.49 · 1b33d82
+
+P15 · F305 K197 K199 K200 H089 H091 · [Topic navigation in organization insights](portrait-insight.md) · 1.0.47 · 4e77fe7
+
+P15 · K197 K198 K200 · [Photo entry cards and direct unit comparisons](portrait-insight.md) · 1.0.45 · 88e14b9
 
 P15 · K199 F305 · [Native portrait chat](portrait-chat.md) · 1.0.2-portraits.5 · a95926b · Removed the local demo label in the composer and calculation details. Responses remain local with no model switch.
 
