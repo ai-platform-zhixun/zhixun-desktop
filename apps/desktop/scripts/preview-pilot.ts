@@ -142,8 +142,7 @@ async function launchPreview(): Promise<void> {
       || manifest.dshDesktopReleasePreviewData !== true) {
       throw new Error('This installer does not support isolated release previews. Build the current Windows pilot first.')
     }
-    const hrVersion = await verifyPreviewPeople(process.env, archive)
-    if (hrVersion) console.log('Verified desktop HR ' + hrVersion + ' with the standalone data/engine pair')
+    if (await verifyPreviewPeople(process.env)) console.log('Verified desktop HR standalone data/engine pair')
     if (mode === 'reset') {
       if (await windowsPreviewActive()) throw new Error('请先退出正在运行的预览，再清空预览数据。')
       const backup = await archivePreviewData(previewRoot)
