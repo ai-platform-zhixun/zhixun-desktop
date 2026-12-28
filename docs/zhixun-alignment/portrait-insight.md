@@ -1,5 +1,7 @@
 # People Insights · Standalone insights
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.58 · e5663a0 · Feichuang, Feitai, the research center and administrative services use two shared illustrations in roster rows and employee headers. Head office retains page-scoped photos. organization-insights.test.mjs, check-local-book.mjs and package-windows-preview.spec.ts cover 777 employees, 337 head office photos and bundled labels.
+
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.57 · beaec5a · The roster keeps the workbench theme and table. Names open employee profiles. Group, unit and department navigation on the left replaces search and filter controls. Source upgrades no longer block the accepted preview. preview-hr.spec.ts covers source drift and invalid paths. package-windows-preview.spec.ts checks the entry version. check-local-book.mjs covers the directory, head office photos and membership. The group has 57 departments and 1,114 employees. Feitai has 8 departments and 165 employees.
 
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.55 · be8564a · The Windows integrated preview and standalone entry share data/engine. Normal startup checks the database files, source version, pins, installed version and client and service digests. preview-entry.spec.ts, preview-hr.spec.ts and package-windows-preview.spec.ts cover stale inputs and version and digest drift. Feichuang has 435 staff. Intelligent Products has 22 on record and 21 on duty.

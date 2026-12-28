@@ -1,5 +1,5 @@
 {
-  "source": "beaec5a623717145cd6322bef59eefe5f5b61774",
+  "source": "e5663a0c76b9a9e5fe721122d827648c0cb4ecca",
   "views": [
     "组织画像",
     "组织结构",
@@ -35,7 +35,9 @@
     "与上月比",
     "与去年同期比",
     "党员分布",
-    "查看整体判断"
+    "查看整体判断",
+    "默认男性头像",
+    "默认女性头像"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -61,11 +63,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.57",
-    "sha256": "3e27f748592740bb9aef24050b04b58ba7b42d9d78e2d0c4a0b25021851bb04a",
+    "version": "1.0.58",
+    "sha256": "18c71a4840a7348d169ad6b3c66ab14199a3cd46f9e0ed700931a493df6f31d2",
     "files": {
-      "dist/client.js": "51a2f1172a3be9324843b40ec3a1a451c80392e17bbfa9fd4399dbd166b6a4f6",
-      "dist/index.js": "d0da8697df9e93116506864336cecad8a98c83420da09937ee36031a16f04b8d"
+      "dist/client.js": "56e1073f6f39c3dd1e4a3c358dad3025978020aabe8032b013282d92a2a5c1f1",
+      "dist/index.js": "97d799132d83849ff71392ebee9d8e237676af474a4052736052700c05f2f59d"
     }
   }
 }
