@@ -1,5 +1,7 @@
 # P15 · Windows 人力画像打包
 
+P15 · F305 K197 K199 K200 K201 · 1.0.73 · a5b1882 / 5c830c6 · 重点工作解释对部门用人决策的影响，数字收进判断依据。 公共插件 src/work-priorities.ts 和 WorkPriorities.tsx 区分跨方向、单项、缺少依据与达到参考的情况。筛选技能后重算，收起旧依据。自评和事项数不直接用于增编判断。 F305 继承 1.0.73 a5b1882（插件 main 5c830c6）和 scripts/zhixun-hr-preview.json 102 项标记。沿用人力知识库会话，退出恢复，不改变权限、接口、数据库或独立运行方式。 tests/work-priorities.test.mjs 和 scripts/check-work.mjs 核对训练和监查、调配和培养条件、按需展开依据及知识库联动。Windows RC2 integrated-NvXvOx 验证两种启动选项、候选和默认菜单 1 的 8 项预装及 1.0.73。316 项插件测试通过，专项技能筛选和恢复通过。SHA256 58ba3b454096f7bceed18c56efc42092b19110db322689cdb225c625bc8d2ab8。Web 与 Linux 生产待验。
+
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.72 · 66d8859 · 领导在员工画像追问选人授权、调配、梯队和任职评价，画布按问题重组图表与建议。 先合入公共插件 main 22671bf，再由 F305 的 scripts/zhixun-hr-preview.json 锁定 1.0.72。独立拟真演示沿用 H089、H091 会话和权限，无外部模型、数据库变更或新增开关。中止保留前轮，换人清空。 tests/employee-insight.test.mjs 与 scripts/check-employee-dialogue.mjs 核查 20 题、依据对照、停止、回看及换人。HR_VERIFY_DIALOGUE=1 复验。314 项测试、50 人 1,000 组问答和五档窗口通过。综合包员工画布通过，生产待验。
 
 P15 · F305 K197 K199 K200 K201 · ab9cb74 / dc0983e · 人力在组织能力按岗位查看技能对应的重点工作。 公共插件 src/knowledge/Standards.jsx 和 WorkPlanEditor.tsx 以当前岗位技能对照部门本期工作，同名技能关联的事项去重。未匹配的技能单列。输入后可单击新增或应用，候选用“选技能”显式展开。 F305 综合包继承 ab9cb74（插件 main dc0983e）。独立运行，关闭编辑丢弃草稿，退出工作台释放试算，不写 DuckDB。未改宿主接口、权限及任职评定。 scripts/check-work.mjs 复现失焦导致新增失效。独立 Electron 验证单击新增和应用，演示新增至 6 个方向、14 项工作，算法岗模型评测涉及 5 项。切部门、取消、删除和恢复通过。Windows 综合包已验，Web 与 Linux 生产待验。

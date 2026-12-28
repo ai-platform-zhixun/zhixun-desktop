@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · F305 K197 K199 K200 K201 · 1.0.73 · a5b1882 / 5c830c6 · tests/work-priorities.test.mjs and scripts/check-work.mjs check training and monitoring, allocation and development conditions, expandable evidence and knowledge edits. Windows RC2 integrated-NvXvOx verified both startup options, eight preinstalls and 1.0.73 in the candidate and default menu option 1. 316 plugin tests, skill filtering and reset passed. SHA256 58ba3b454096f7bceed18c56efc42092b19110db322689cdb225c625bc8d2ab8. Production Web and Linux remain unverified.
+
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.72 · 66d8859 · tests/employee-insight.test.mjs and scripts/check-employee-dialogue.mjs cover 20 prompts, evidence, interruption, replay and person changes. Rerun with HR_VERIFY_DIALOGUE=1. All 314 tests, 1,000 questions for 50 profiles and five window widths passed. Integrated canvas verified. Production pending.
 
 P15 · F305 K197 K199 K200 K201 · ab9cb74 / dc0983e · scripts/check-work.mjs reproduces lost clicks after blur. Standalone Electron checks cover one-click add and apply, six directions and fourteen initiatives after edits, five model evaluation matches, department isolation, cancel, delete and reset. Windows package verified. Production Web and Linux remain unverified.
