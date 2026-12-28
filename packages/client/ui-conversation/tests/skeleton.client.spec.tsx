@@ -619,6 +619,30 @@ describe('ConversationRoot resident composer', () => {
     }
   })
 
+  it('opens the workspace picker from an inert desktop composer and hides it again on dismissal', () => {
+    const marker = document.createElement('meta')
+    marker.name = 'dsh-desktop-pilot-version'
+    document.head.append(marker)
+    try {
+      const b = mount(sessionSnapshotOf({ blank: true }), [], undefined, { summaryBlank: true })
+      const box = b.view.getByRole('textbox')
+      const chip = () => b.view.queryByRole('button', { name: zh['hero.chooseWorkspace'] })
+      expect(chip()).toBeNull()
+      fireEvent.click(box)
+      const picker = b.pickerOwner() as { open: boolean; onClose(): void }
+      expect(picker.open).toBe(true)
+      expect(chip()?.getAttribute('aria-expanded')).toBe('true')
+      act(() => { picker.onClose() })
+      expect(chip()).toBeNull()
+      expect(b.view.getByRole('textbox')).toBe(box)
+      fireEvent.keyDown(box, { key: 'Enter' })
+      expect(chip()?.getAttribute('aria-expanded')).toBe('true')
+      expect(b.sink).not.toHaveBeenCalled()
+    } finally {
+      marker.remove()
+    }
+  })
+
   it('hero phase: keeps sidebar controls accessible while hiding conversation chrome', () => {
     const b = mount(
       sessionSnapshotOf({ blank: true }),

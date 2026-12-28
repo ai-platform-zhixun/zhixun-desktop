@@ -26,3 +26,7 @@ Use native sidebar rows and registered main panel identifiers for ordering, labe
 1. Test out-of-order registration, missing plugins, disposal and old menu entries. Open Skills and the three actual panels.
 2. Check ownership filtering during startup and ordinary history display. Preserve manual order, saved sessions and document search.
 3. Verify Home input, recovery, viewport sizes and themes in standalone and integrated installations, then the Windows preview. Rolling back the desktop display and selection rules requires no data migration.
+
+## Acceptance record
+
+2026-12-28 · A01 A02 A04 A05 P01 · F138 F154–F158 F161 F173 K196 H088. Desktop 7ee78e230 with shared plugin probes 3bacd9b and 127cf22. Follow the [Windows preview](windows-development.md) procedure for the executable and profile isolation. The [verification log](verification.md) distinguishes local browser, standalone and Windows checks.

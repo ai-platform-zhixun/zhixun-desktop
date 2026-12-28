@@ -13,7 +13,7 @@ catalog:
     branch: "upgrade/desktop-web-rc2-20261222"
     launcher: "preview.cmd --menu"
     installer: "dist/dce-super-harness/DCE SUPER HARNESS.exe"
-    promotedSha256: "ac61316791d94868a9554a2ab68192250d5c7c73ebca54423d3b60e574698c06"
+    promotedSha256: "958aee9dbb4a016efaf9fba81b9d68ba33e1b8cd181c141318c02be1d006a87d"
     rollbackDsh: "0.2.2-rc.5"
     rollbackSha256: "23ac872d277748f023dac7ea4251d400437d43ffb71ef58181bc1a30e3966c0c"
   highWater: {F: 316, K: 201, H: 92}
