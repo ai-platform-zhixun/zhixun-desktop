@@ -1,6 +1,6 @@
 # 人力画像工作台 · 智询洞察独立页
 
-P15 · F305 K197 K199 K200 H089 H091 · 1.0.69 · 5b105cf · 员工五因素模拟自评与他人反馈分列，按共同交付和人才培养实绩讨论授权。 EmployeePersonality.tsx 展示雷达、分组评价和主管观察。employee-personality.ts 按同轮行为解释分歧，下级和同事各至少三人。runtime/portrait_v2.py 的 v2_demo_factors 仅为获准单人读取 E44。 verify-personality.py、employee-insight.test.mjs、check-employee.mjs 验证 777 组合成测评、337 名册隔离、五档窗口、反馈分歧、汇报和换人。 综合包及生产待验。
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.69 · 5b105cf · 员工五因素模拟自评与他人反馈分列，按共同交付和人才培养实绩讨论授权。 EmployeePersonality.tsx 展示雷达、分组评价和主管观察。employee-personality.ts 按同轮行为解释分歧，下级和同事各至少三人。runtime/portrait_v2.py 的 v2_demo_factors 仅为获准单人读取 E44。 verify-personality.py、employee-insight.test.mjs、check-employee.mjs 验证 777 组合成测评、337 名册隔离、五档窗口、反馈分歧、汇报和换人。 Windows RC2 候选及默认菜单 1 均通过，68 个界面标记和 21 项技能文件已查。Web 与 Linux 生产待验。 1.0.69 · integrated-Hqd774 · SHA-256 7f6b3ea6cd94f3f1c011452d9ed32776d5e651692e5bf0c16558742d2b4b60f2
 
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.68 · aa22f97 · 三卡直达全宽洞察。运行卡四项数据可进入工时详情。职级调整按人员配置评价。 OrgDashboard.tsx 和 org-insights.css 提升运行数据区的点击层级。Standards.jsx 对齐试算状态。年度事项与当月验收分列。 公共插件 main fe1f3d6 先行，scripts/zhixun-hr-preview.json 固定 1.0.68。scripts/package-windows-preview.mjs 拒绝旧的重复导航。权限、接口及离线数据不变。 check-structure.mjs 实点四项，package-windows-preview.spec.ts 检查旧导航和归档。候选及菜单 1 复验画像、职级试算、技能与工时，候选另验文档和重启。生产 Web 待验。 1.0.68 · integrated-QyVsdA · SHA-256 b43e115c547a8f3aba2775ac18dd58476f11644f04c89c517217ec6457ea2713
 

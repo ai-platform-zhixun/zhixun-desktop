@@ -1,6 +1,6 @@
 # Verification log
 
-P15 · F305 K197 K199 K200 H089 H091 · 1.0.69 · 5b105cf · verify-personality.py, employee-insight.test.mjs and check-employee.mjs cover 777 simulations, 337 protected records, five widths, mixed feedback, reports and person changes. Integrated and production checks pending.
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.69 · 5b105cf · verify-personality.py, employee-insight.test.mjs and check-employee.mjs cover 777 simulations, 337 protected records, five widths, mixed feedback, reports and person changes. Windows RC2 candidate and menu 1 passed with 68 UI markers and 21 skill files checked. Production Web and Linux remain unverified. 1.0.69 · integrated-Hqd774 · SHA-256 7f6b3ea6cd94f3f1c011452d9ed32776d5e651692e5bf0c16558742d2b4b60f2
 
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.68 · aa22f97 · check-structure.mjs clicks all four tiles. package-windows-preview.spec.ts checks obsolete navigation and archives. Candidate and menu 1 verified profiles, staffing, skills and workload. The candidate also passed Office and restart checks. Production Web remains unverified. 1.0.68 · integrated-QyVsdA · SHA-256 b43e115c547a8f3aba2775ac18dd58476f11644f04c89c517217ec6457ea2713
 
