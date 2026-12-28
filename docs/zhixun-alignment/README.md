@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.55 · be8564a · [Shared Windows preview and standalone data](portrait-pack.md)
+
 P15 · K197 K199 K200 H089 H091 · 144b5d1 · [Workforce preview](portrait-insight.md) · UI preview only. The packaged default remains 1.0.53.
 
 P11 · K093 · H016 H035 · [Visual Workbench home](../../plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md) · [PRD](../../plugin-project/zx-visual-workbench/docs/PRODUCT-REQUIREMENTS.md)

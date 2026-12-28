@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.55 · be8564a · preview-entry.spec.ts、preview-hr.spec.ts 和 package-windows-preview.spec.ts 验证旧库、版本及摘要偏差。飞创 435 人，智能产品部在册 22、在岗 21。 Windows RC2 integrated-SprScJ 与默认程序 SHA-256 均为 7744658e127cdc2e2394e2ddf68e11c250b0e711dd34b9c1fc2f17a212755308。8 项预装与菜单 1 已核对。插件主分支合并 563a963。本机开发验收，Web 和 Linux 生产未验收。
+
 P15 · K197 K199 K200 H089 H091 · 144b5d1 · [人员队伍两行提示](portrait-insight.zh.md) · 离线快照与内存样本。280 项通过，2 项库测试跳过。单独 Electron 和 Chrome 验证两行跳转，5 个场景各 10 种宽度。未切换 F305 默认预览，未验实时库、Web 或 Linux。 `node --test tests/insight-level.test.mjs tests/organization-navigation.test.mjs tests/focus-reading.test.mjs` · `scripts/profile-focus-check.mjs`
 
 P15 · F305 K197 K199 K200 H089 H091 · [智能产品部的岗位设置与人员配置](portrait-insight.zh.md) · 1.0.53 · 57249d6

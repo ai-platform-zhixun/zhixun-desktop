@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.55 · be8564a · preview-entry.spec.ts, preview-hr.spec.ts and package-windows-preview.spec.ts cover stale inputs and version and digest drift. Feichuang has 435 staff. Intelligent Products has 22 on record and 21 on duty. Windows RC2 integrated-SprScJ and the default executable match SHA-256 7744658e127cdc2e2394e2ddf68e11c250b0e711dd34b9c1fc2f17a212755308. Eight plugins and menu option 1 verified. Plugin main merge 563a963. Local development only. Web and Linux production remain unverified.
+
 P15 · K197 K199 K200 H089 H091 · 144b5d1 · [Workforce preview](portrait-insight.md) · Offline snapshot and in-memory scenarios. 280 passed, two database checks skipped. Standalone Electron and Chrome verified both links, with five cases at ten widths in Chrome. F305 unchanged. No live database, Web or Linux acceptance. `node --test tests/insight-level.test.mjs tests/organization-navigation.test.mjs tests/focus-reading.test.mjs` · `scripts/profile-focus-check.mjs`
 
 P15 · F305 K197 K199 K200 H089 H091 · [Organization structure and staffing](portrait-insight.md) · 1.0.53 · 57249d6

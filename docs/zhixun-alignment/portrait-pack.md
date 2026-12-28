@@ -1,5 +1,7 @@
 # P15 · Windows packaging for People Insights
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.55 · be8564a · The Windows integrated preview and standalone entry share data/engine. Normal startup checks the database files, source version, pins, installed version and client and service digests. preview.cmd · apps/desktop/scripts/preview-hr.ts · verifyPreviewPeople runs before reset or launch and releases staging on failure. Update the shared plugin and scripts/zhixun-hr-preview.json first. Verify both candidate and menu option 1. Preserve local data and tags. Monthly fixtures require explicit selection. Windows RC2 integrated-SprScJ and the default executable match SHA-256 7744658e127cdc2e2394e2ddf68e11c250b0e711dd34b9c1fc2f17a212755308. Eight plugins and menu option 1 verified. Plugin main merge 563a963. Local development only. Web and Linux production remain unverified.
+
 P15 · F305 K197 K199 K200 H089 H091 · [Organization structure and staffing](portrait-insight.md) · 1.0.53 · 57249d6
 
 Use plugin 57249d6a5a53ecff0af97bd04bc7362365665def with Windows RC2 96e806b54 and the updated pins. scripts/zhixun-hr-preview.json fixes archive 85a81294ad1de60158eb7439527fda73f668a405a68de67d25d27ff9fea71c23. The package excludes source data and planning files. Keep 1.0.49 for rollback. Parallel 1.0.54 and its December records remain standalone.

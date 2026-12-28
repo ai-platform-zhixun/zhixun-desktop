@@ -1,5 +1,7 @@
 # 人力画像工作台 · 智询洞察独立页
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.55 · be8564a · Windows 综合预览与独立入口共用共享插件 data/engine。默认启动核对数据库文件、源码、预装清单、包内版本及客户端与服务端摘要。preview-entry.spec.ts、preview-hr.spec.ts 和 package-windows-preview.spec.ts 验证旧库、版本及摘要偏差。飞创 435 人，智能产品部在册 22、在岗 21。
+
 P15 · K197 K199 K200 H089 H091 · 1.0.55 · be8564a · 飞创按 O30 计划与 E21 主岗职务核对管理职数，产假占编不在岗。专业档位剔除正副职，按在册、在岗分母分别核对。花名册可筛现岗技能和轮岗经历，E37 可溯源至学习、外部经历和历任主岗。新设部门不作同比。 本轮由公共插件承接 144b5d1 的队伍卡，使用配套 staffing 模块。按部门在册每 20 人一档计算可设上限，计划缺口不与空编合计。智能产品部正副各一，按计划配齐，专业在册高、中、初三档为 4、4、12，实际在岗为 4、4、11。18 人从数据产品部轮入。保留四个专业页的暂停状态。个人薪酬福利保持缺失。
 
 plugins/zx-hr-profile/runtime/portrait_v2.py · v2_staffing / v2_skill_history · src/StaffingEvidence.tsx · src/staffing.ts · src/PortraitSession.tsx · src/LocalRoster.tsx · 继承本机名册授权和完整摘要校验。无 O30 不给参考值，无 E37 不开技能阶段。只读会话结束即释放，校验失败拒读。

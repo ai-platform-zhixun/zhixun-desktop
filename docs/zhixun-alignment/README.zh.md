@@ -1,5 +1,7 @@
 # 智询定制目录
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.55 · be8564a · [默认桌面与独立入口统一](portrait-pack.zh.md)
+
 P15 · K197 K199 K200 H089 H091 · 144b5d1 · [人员队伍两行提示](portrait-insight.zh.md) · 仅界面预览，默认综合预览仍为 1.0.53。
 
 P11 · K093 · H016 H035 · [数图首页](../../plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md) · [PRD](../../plugin-project/zx-visual-workbench/docs/PRODUCT-REQUIREMENTS.md)

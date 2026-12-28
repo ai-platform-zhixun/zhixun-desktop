@@ -1,5 +1,7 @@
 # P15 · Windows 人力画像打包
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.55 · be8564a · Windows 综合预览与独立入口共用共享插件 data/engine。默认启动核对数据库文件、源码、预装清单、包内版本及客户端与服务端摘要。 preview.cmd · apps/desktop/scripts/preview-hr.ts · verifyPreviewPeople 在清空或启动前检查，异常退出并释放临时目录。 先更新插件和 scripts/zhixun-hr-preview.json，再验收候选和菜单 1。保留本机库和标签，月报仅显式测试。 Windows RC2 integrated-SprScJ 与默认程序 SHA-256 均为 7744658e127cdc2e2394e2ddf68e11c250b0e711dd34b9c1fc2f17a212755308。8 项预装与菜单 1 已核对。插件主分支合并 563a963。本机开发验收，Web 和 Linux 生产未验收。
+
 P15 · F305 K197 K199 K200 H089 H091 · [智能产品部的岗位设置与人员配置](portrait-insight.zh.md) · 1.0.53 · 57249d6
 
 按顺序使用插件 57249d6a5a53ecff0af97bd04bc7362365665def、Windows RC2 96e806b54 与本次预装清单。scripts/zhixun-hr-preview.json 固定归档 85a81294ad1de60158eb7439527fda73f668a405a68de67d25d27ff9fea71c23。不随包交付数据和规划原件，保留上一版 1.0.49。并行的 1.0.54 及十二月本机数据仅用于独立入口。

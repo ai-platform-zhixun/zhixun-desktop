@@ -1,5 +1,7 @@
 # Windows 桌面综合预览
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.55 · be8564a · Windows 综合预览与独立入口共用共享插件 data/engine。默认启动核对数据库文件、源码、预装清单、包内版本及客户端与服务端摘要。 preview.cmd · apps/desktop/scripts/preview-hr.ts · verifyPreviewPeople 在清空或启动前检查，异常退出并释放临时目录。 先更新插件和 scripts/zhixun-hr-preview.json，再验收候选和菜单 1。保留本机库和标签，月报仅显式测试。 Windows RC2 integrated-SprScJ 与默认程序 SHA-256 均为 7744658e127cdc2e2394e2ddf68e11c250b0e711dd34b9c1fc2f17a212755308。8 项预装与菜单 1 已核对。插件主分支合并 563a963。本机开发验收，Web 和 Linux 生产未验收。
+
 P15 · F305 · 1.0.41-portraits.5 · 插件 7651e3a，候选 integrated-WNWx5l。Windows RC2 综合验收及默认菜单 1 启动通过，已签收。核对八个插件、智询标识、办公四个首页、Word 首页无聊天框、组织图与导航、集团标题、九维和返回主会话。默认程序 SHA-256 958aee9dbb4a016efaf9fba81b9d68ba33e1b8cd181c141318c02be1d006a87d。预览数据原位保留，正式发布另验。
 
 P15 · F305 · 1.0.40-portraits.5。插件 92859db 先出双包，桌面 RC2 从 de9ec79f6 更新清单，独立综合候选 integrated-vClp95 与默认入口 SHA-256 均为 `ac61316791d94868a9554a2ab68192250d5c7c73ebca54423d3b60e574698c06`。验证八个插件、21 份技能文件、16 个标题、智询标识、文字首页无聊天框和退役包禁装，退出释放后替换默认包。执行 --accept 并用 preview.cmd --menu 选 1 复核进程版本。保留 1.0.39 回退包，未清空用户数据，未发布。构建使用本机 Node 24.22.2，低于声明的 24.22.3 下限。
