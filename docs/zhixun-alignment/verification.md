@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · K197 K200 · 1.0.81 · 55b2df8 / 307b4f8 · tests/workbench.test.mjs checks both entry points and report mode. tests/organization-navigation.test.mjs checks headings. Chrome · Electron · 334 passed · 1 skipped · F305 / Web pending
+
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.80 · 8c3f055 / ecae25c · tests/employee-executive.test.mjs covers comparisons, original grades and missing periods. tests/verify-personality.py excludes 337 protected records. scripts/check-employee.mjs checks all tabs, follow-up and person changes. P15 1.0.80 · Chrome 23 × 7 · 20 prompts · Windows Electron · F305 / Web pending
 
 P15 · K197 K200 · 428ba83 · tests/work-priorities.test.mjs, scripts/check-work.mjs and check-peers.mjs cover priority, reopening, edited plans and direct-child links. Twenty tests and standalone Windows Electron passed. Integrated and production checks remain pending.

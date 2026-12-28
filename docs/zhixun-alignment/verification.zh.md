@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+P15 · K197 K200 · 1.0.81 · 55b2df8 / 307b4f8 · tests/workbench.test.mjs 对照双入口与汇报状态，tests/organization-navigation.test.mjs 核对正文。 Chrome · Electron · 334 passed · 1 skipped · F305 / Web pending
+
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.80 · 8c3f055 / ecae25c · tests/employee-executive.test.mjs 逐人检查比较、原始分组及无考勤，tests/verify-personality.py 排除 337 名受保护人员，scripts/check-employee.mjs 检查七维、追问和切人。 P15 1.0.80 · Chrome 23 × 7 · 20 prompts · Windows Electron · F305 / Web pending
 
 P15 · K197 K200 · 428ba83 · tests/work-priorities.test.mjs 与 scripts/check-work.mjs、check-peers.mjs 验证判断顺序、收起重开、知识库联动及直属下钻。20 项测试及 Windows 独立 Electron 通过。整机与生产待验。

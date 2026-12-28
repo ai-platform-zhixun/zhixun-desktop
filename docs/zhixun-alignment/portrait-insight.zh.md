@@ -1,5 +1,7 @@
 # 人力画像工作台 · 智询洞察独立页
 
+P15 · K197 K200 · 1.0.81 · 55b2df8 / 307b4f8 · 员工和组织画像的顶部智询洞察恢复蓝色双星，智询对话按钮及正文洞察沿用智询 Logo。 公共插件 plugins/zx-hr-profile/src/ProfileRibbon.tsx 的首维使用 Charts.tsx 的 sparkle，正文保留 InsightLogo.tsx。 沿用原导航权限和独立安装方式。仅调整插件内图形，底座、宿主接口、F305 预装及数据不变。 tests/workbench.test.mjs 对照双入口与汇报状态，tests/organization-navigation.test.mjs 核对正文。 Chrome · Electron · 334 passed · 1 skipped · F305 / Web pending
+
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.80 · 8c3f055 / ecae25c · 员工首页先看成长轨迹、原岗绩效、用人判断、技能、性格测评和工作投入，再看部门和公司对比。七维按需展开。 公共插件 plugins/zx-hr-profile/src/EmployeeLeadership.tsx 和 employee-brief.ts 使用 runtime/portrait_v2.py 的 v2_employee_context。E32 同技能登记及 E34 同轮同事评价分开，少于 5 人只给人数。E45 取报告等级，E61 和 E63 汇总饱和度、休假、出差。 沿用 P15 单独安装与 H089 H091 只读查询、重试及释放。仅合成人员使用独立演示结果。缺失时保留旧量表中性描述，不生成正负标签。无新开关、权限或底座修改。未替换 F305 默认预装。 tests/employee-executive.test.mjs 逐人检查比较、原始分组及无考勤，tests/verify-personality.py 排除 337 名受保护人员，scripts/check-employee.mjs 检查七维、追问和切人。 P15 1.0.80 · Chrome 23 × 7 · 20 prompts · Windows Electron · F305 / Web pending
 
 P15 · K197 K200 · 428ba83 · 组织洞察底部重点工作先显示判断和建议，查看证据展开清单。 公共插件 plugins/zx-hr-profile/src/OrgSections.tsx 用 work-priorities.ts 的 workFinding 区分按时有条件通过与未按期，结合共享技能研判。WorkPriorities.tsx 的 WorkProof 和 PeerBoard.tsx 按需展开部门事项或直属组织证据，收起时清除技能筛选。 插件开发源码 428ba83，沿用只读数据和会话计划，独立运行。未调整底座、F305 预装或 H089 H091 接口。 tests/work-priorities.test.mjs 与 scripts/check-work.mjs、check-peers.mjs 验证判断顺序、收起重开、知识库联动及直属下钻。20 项测试及 Windows 独立 Electron 通过。整机与生产待验。
