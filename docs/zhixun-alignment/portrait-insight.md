@@ -1,5 +1,9 @@
 # People Insights · Standalone insights
 
+P15 · 1.0.50 · b3096de · K197 K199 K200 H089 H091. The standalone Windows preview opens the employee roster from Home. Five units remain. Head-office records use distinct IDs with original photos and history. Flag namesakes for review and leave missing fields blank. The interface and reports omit dataset labels. Group totals cover verified staff and departments.
+
+The 1.0.50 standalone preview passed type checks, 268 tests and the Electron roster check. Verified 1,115 profiles, 62 organizations and byte equality for 346 photos. Local access only. No personal records in the archive. F305, base, default menu and model permissions are unchanged. Integrated desktop, Web, Linux production and release are pending.
+
 P15 · 1.0.47 · 4e77fe7 · Windows RC2 · [Windows RC2](portrait-pack.md)
 
 P15 · 1.0.47 · 4e77fe7 · Windows RC2 · F305 K197 K199 K200 H089 H091. Includes 1.0.46 annual planning and succession. Three cards lead to direct unit comparisons. Selecting a topic shows its evidence. Organization views drop the depth toggle, four-dimension dropdown and global mode selector. Employee views, chat and reports retain their controls.
