@@ -1,5 +1,7 @@
 # P15 · Windows 九维画像打包
 
+K201 · 5057ff1 · 103fbe1 · 1.0.36 的 Workbench.tsx 直接加载 AnalysisDemo.tsx，点击 AI 分析引擎即显示标签总览。取消离开保留现场，确认返回清除本次操作。 升级沿用单入口，移除旧工作区及返回工作区按钮。保留原双库和预览数据。 HR_LAYOUT=engine 运行 scripts/portrait-electron.mjs，复验五项导航、117 张标签卡及返回重进。 P15 F305 · 桌面快捷方式菜单 1 实测直达新版总览。Windows RC2 综合候选实测差旅和财务字段复用、四步创建、执行任务、生成两条组织洞察及回查依据。仅本机会话，未发布。 成品 SHA-256 df44d34965e5dd96077006936291f151ad1848820326ef560f85f84b76032852
+
 1.0.36 · 33ba119 · scripts/zhixun-hr-preview.json 绑定普通包与头像包。升级时运行 node --test tests/review-traits.test.mjs，核对有效分组、评分门槛、建议与否定、标签及追问。HR_LAYOUT=profile-height 运行 scripts/profile-height-check.mjs 复验员工、组织的标签分行和依据。
 
 1.0.35 · 5f4ab73 · 升级时核验 scripts/zhixun-hr-preview.json 两个归档。node --test tests/demo-playback.test.mjs tests/rotation.test.mjs 校验回复和下钻时长及停止。HR_LAYOUT=profile-height 通过 scripts/question-toggle-check.mjs 记录组织洞察和员工维度从发送到首段及完成的耗时。

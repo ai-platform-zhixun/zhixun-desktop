@@ -1,5 +1,7 @@
 # P15 · Windows packaging for nine HR dimensions
 
+K201 · 5057ff1 · 103fbe1 · In 1.0.36 Workbench.tsx opens AnalysisDemo.tsx directly on the tag gallery. Cancelling exit preserves the session. Confirming returns home and clears session changes. Keep one entry on upgrade. Retire the previous workspace and its return button. Preserve both databases and preview data. Run scripts/portrait-electron.mjs with HR_LAYOUT=engine to check five sections, 117 tags and re-entry. P15 F305 · Desktop shortcut option 1 opened the gallery directly. The Windows RC2 candidate passed field reuse across travel and finance, four-step creation, task execution and tracing two organization insights. Local session only. Unreleased. Installer SHA-256 df44d34965e5dd96077006936291f151ad1848820326ef560f85f84b76032852
+
 1.0.36 · 33ba119. scripts/zhixun-hr-preview.json pins both archives. On upgrade run node --test tests/review-traits.test.mjs for group validity, thresholds, suggestions, negation, traits and follow-ups. Use HR_LAYOUT=profile-height with scripts/profile-height-check.mjs to check grouped labels and evidence.
 
 1.0.35 · 5f4ab73. Check both archives against scripts/zhixun-hr-preview.json on upgrade. Run node --test tests/demo-playback.test.mjs tests/rotation.test.mjs for chat and drill timings and cancellation. With HR_LAYOUT=profile-height scripts/question-toggle-check.mjs measures time to first output and completion in organization insights and an employee dimension.

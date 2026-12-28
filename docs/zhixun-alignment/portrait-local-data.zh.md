@@ -1,5 +1,7 @@
 # P15 · 人力画像本地文件
 
+K201 · 5057ff1 · 103fbe1 · 1.0.36 的 Workbench.tsx 直接加载 AnalysisDemo.tsx，点击 AI 分析引擎即显示标签总览。取消离开保留现场，确认返回清除本次操作。 升级沿用单入口，移除旧工作区及返回工作区按钮。保留原双库和预览数据。 HR_LAYOUT=engine 运行 scripts/portrait-electron.mjs，复验五项导航、117 张标签卡及返回重进。 P15 F305 · 桌面快捷方式菜单 1 实测直达新版总览。Windows RC2 综合候选实测差旅和财务字段复用、四步创建、执行任务、生成两条组织洞察及回查依据。仅本机会话，未发布。 本条替代以下历史入口说明。离线构建 scripts/build-tag-demo.mjs 校验桌面评价模块未写入输出。
+
 1.0.32 · d3019a5 · 只读库生成指定批次的人员月度记录。runtime/portrait_source.py 的 prepare_monthly_load 和 runtime/profile_queries.py 的 scope_breakdown 共用人员归属。按有效人日加权，单月有效工作日至少 10 天且日均至少 8.5 小时才计高负荷，连续三个月逐月核对。未分部门的 23 人保留在单位层，避免跨层重复计数。切换批次执行 data/python/Scripts/python.exe scripts/personnel-rollup.py 对账，确认来源后用 --write 重建快照。
 
 K201 · 1.0.31 · bd26f4b · runtime/profile_queries.py 中 11 月个人高负荷改为有效工作日不少于 10 天且日均工时达到 8.5 小时。src/insight-workload.ts 用相同的出勤条件。tests/roster_sample_test.py 比对去重汇总并仅抽查 11 人。
