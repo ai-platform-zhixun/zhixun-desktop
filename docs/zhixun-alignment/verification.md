@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.80 · 8c3f055 / ecae25c · tests/employee-executive.test.mjs covers comparisons, original grades and missing periods. tests/verify-personality.py excludes 337 protected records. scripts/check-employee.mjs checks all tabs, follow-up and person changes. P15 1.0.80 · Chrome 23 × 7 · 20 prompts · Windows Electron · F305 / Web pending
+
 P15 · F305 K197 K199 K200 K201 · 1.0.78 · d08ac36 / e1b3c39 · scripts/check-structure.mjs calls scripts/check-department-charts.mjs to verify all four figures, logo, analysis and advice below each chart, skill selection, detail returns and report mode. Windows RC2 integrated-3tVv8T verified both startup options, eight preinstalls and 1.0.78 in the candidate and default menu option 1. 332 plugin tests, both themes and roster regression passed. SHA256 68f01cf71a1cb70bfb43fabf47c0715c0115a2f895a97038c5fb82870d9d5137. Production Web and Linux remain unverified.
 
 P15 · F305 K197 K199 K200 K201 · 1.0.77 · 373242c / 1b3f9e3 · tests/peer-insights.test.mjs, scripts/check-peers.mjs and check-work.mjs verify focus targets, missing data, ties, historical benchmarks, acceptance conditions and plan isolation and reset. Windows RC2 integrated-yprwiM verified both startup options, eight preinstalls and 1.0.77 in the candidate and default menu option 1. 332 plugin tests, both themes and roster regression passed. SHA256 107511c55d7e6b9d6fce23e9a74684e58494501db45bad61d50817691cbc69cc. Production Web and Linux remain unverified.
