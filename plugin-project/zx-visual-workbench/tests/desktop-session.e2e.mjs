@@ -69,12 +69,15 @@ const askDesign = (question, labels, multi = false) => calls.push(['ask_user_que
 const saveDesign = (design, patch = {}) => calls.push(['visual_workbench', { kind: 'draft', design, ...patch }])
 const designMode = nativeDraftMode || recoveryMode || complexMode || progressiveMode || datasetTemplateMode || projectDashboardMode || mode === '--gallery-design' || canvasMode
 const componentGalleryMode = mode === '--gallery-components'
+const galleryHomeMode = mode === '--gallery-home'
 const materialsMode = mode === '--gallery-materials'
 const startupPreferenceMode = mode === '--startup-preference'
 const studioMode = mode === '--studio'
-const galleryMode = designMode || mode === '--gallery' || componentGalleryMode || materialsMode || startupPreferenceMode || studioMode || draftSaveMode || resizeMode || usageMode || threeTurnMode || historyTitlesMode
+const galleryMode = designMode || mode === '--gallery' || galleryHomeMode || componentGalleryMode || materialsMode || startupPreferenceMode || studioMode || draftSaveMode || resizeMode || usageMode || threeTurnMode || historyTitlesMode
 const threeTurnModel = threeTurnMode ? process.env.ZX_DRAFT_MIMO_MODEL ?? 'mimo-v2.6-flash' : undefined
 const usageLiveModel = complexMode || (usageMode && process.argv.includes('--mimo')) || threeTurnMode
+// A disposable desktop profile needs its own identity endpoint as well as the model fixture.
+const localIdentity = !nativeDraftMode && !usageLiveModel && (startupPreferenceMode || projectMode || galleryMode)
 const relayMiMo = usageLiveModel ? await createMiMoAcceptanceClient(threeTurnModel ?? (complexMode ? 'mimo-v2.6-flash' : undefined)) : undefined
 const modelRequests = []
 const recoveryPrompt = '我想做包装质检风险看板。先让我选择比较口径，再用示意数据出图。'
@@ -181,7 +184,7 @@ function fixtureTool(name, args, id) {
 }
 
 const model = createServer(async (request, response) => {
-  if (startupPreferenceMode && request.method === 'GET' && request.url === '/v1/market/me') {
+  if (localIdentity && request.method === 'GET' && request.url === '/v1/market/me') {
     if (request.headers.authorization !== 'Bearer local-workbench-test-key') {
       response.writeHead(401).end()
       return
@@ -437,15 +440,17 @@ async function start(proxyPort) {
       ...(nativeDraftMode ? { MIMO_API_KEY: nativeMiMoKey() } : {
         HTTP_PROXY: fixtureProxy, HTTPS_PROXY: fixtureProxy, NO_PROXY: '127.0.0.1,localhost',
         DCE_LITELLM_API_KEY: 'local-workbench-test-key',
-        ...(startupPreferenceMode ? { ZHIXUN_MARKET_URL: 'http://127.0.0.1:' + model.address().port } : {}),
+        ...(localIdentity ? { ZHIXUN_MARKET_URL: 'http://127.0.0.1:' + model.address().port } : {}),
       }), },
   })
   for (const stream of [app.stdout, app.stderr]) stream.on('data', data => { startupOutput += data })
   for (let attempt = 0; attempt < 130; attempt++) {
     if (app.exitCode !== null) throw new Error('Official preview exited with ' + app.exitCode)
-    const version = await fetch(endpoint + '/json/version', { signal: AbortSignal.timeout(1000) }).catch(() => undefined)
-    if (version?.ok) {
-      cdp = await chromium.connectOverCDP(endpoint, { timeout: 6000 })
+    // Electron exposes the browser socket before the unpacked app has a renderer.
+    const targets = await fetch(endpoint + '/json/list', { signal: AbortSignal.timeout(1000) })
+      .then(response => response.ok ? response.json() : []).catch(() => [])
+    if (targets.some(target => target.type === 'page' && (target.url.startsWith('dsh-app://app/') || target.url.includes('/welcome.html')))) {
+      cdp = await chromium.connectOverCDP(endpoint, { timeout: 30000 })
       break
     }
     await pause(350)
@@ -599,6 +604,13 @@ async function verifyReopen(page, name, revisionId) {
 async function openWorkbenchPanel(page, capture) {
   const panel = page.locator('.vw-gallery-shell, .vw-canvas-shell').first()
   if (!await panel.isVisible()) {
+    // The composer shell appears before the initial workspace and session finish restoring.
+    if (localIdentity) {
+      await page.waitForFunction(() => {
+        const selection = localStorage.getItem('dsh.sessions.current')
+        return selection && JSON.parse(selection).sessionId && document.querySelector('[data-composer-input][contenteditable=true]')
+      }, undefined, { timeout: 20000 })
+    }
     const name = /^(数图工作台|Visual Workbench)$/iu
     const catalog = page.getByRole('navigation', { name: /^(全局面板|Global panels)$/iu })
     const entry = catalog.getByRole('button', { name })
@@ -819,14 +831,19 @@ async function verifyInstalledGallery(page, proxyPort) {
     await page.reload()
     await openWorkbenchPanel(page)
   }
-  const sessions = await verifyGallery(page, {
+  if (galleryHomeMode) {
+    await waitForGalleryBinding(page)
+    await verifyGalleryEntry(page, capture)
+  }
+  const { firstSession } = galleryHomeMode ? { firstSession: (await galleryState(page)).sessions[0] } : await verifyGallery(page, {
     reopen, capture,
     switchTheme: colorScheme => page.emulateMedia({ colorScheme }),
   })
-  console.log('Final desktop: the workbench reopened the same blank Session, preserved its unsent draft, and passed the component gallery checks.')
+  assert.ok(firstSession)
+  if (!galleryHomeMode) console.log('Final desktop: the workbench reopened the same blank Session, preserved its unsent draft, and passed the component gallery checks.')
   if (componentGalleryMode) {
     await page.getByRole('button', { name: '关闭会话', exact: true }).click()
-    await verifyHomeTransitions(page, sessions.firstSession.id, capture)
+    await verifyHomeTransitions(page, firstSession.id, capture)
     console.log('Installed preview passed the home navigation, component selection and draft preservation checks.')
     await page.getByRole('navigation', { name: '数图分类', exact: true }).getByRole('button', { name: '组件库', exact: true }).click()
     await page.locator('[data-chart-group="bar"]').click()
@@ -858,48 +875,55 @@ async function verifyInstalledGallery(page, proxyPort) {
   await questionPanel(page).getByRole('button', { name: '跳过', exact: true }).click()
   await pane.getByRole('button', { name: /^(发送消息|发送|Send(?: message)?)(?:\s|$)/iu }).first().waitFor({ timeout: resultTimeout })
   assert.equal(observed.size, 0, 'The gallery asks its first clarification locally')
-  const firstHistoryRow = page.locator(`[data-gallery-session-id=${JSON.stringify(sessions.firstSession.id)}]`)
+  const firstHistoryRow = page.locator(`[data-gallery-session-id=${JSON.stringify(firstSession.id)}]`)
   await firstHistoryRow.and(page.locator('[aria-label]:not([aria-label="新会话"])')).waitFor({ timeout: resultTimeout })
   const generatedTitle = await firstHistoryRow.getAttribute('aria-label')
   assert.ok(generatedTitle && generatedTitle !== '新会话')
   if (capture) await capture('transcript', page.locator('.vw-gallery-shell'))
   await pane.getByRole('button', { name: '关闭会话', exact: true }).click()
-  const nativeNew = page.locator('button[aria-label="新建会话"]')
-  await nativeNew.click({ timeout: 10000 })
-  await page.locator('.vw-gallery-shell').waitFor({ state: 'hidden', timeout: 10000 })
-  await page.waitForFunction(async firstId => {
-    const response = await fetch('api/zx-visual-workbench/gallery-workspace-state', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
-    })
-    const result = await response.json()
-    return result.ok && result.sessions.some(session => session.id !== firstId)
-  }, sessions.firstSession.id, { timeout: resultTimeout, polling: 300 })
-  const externalBlank = (await galleryState(page)).sessions.find(session => session.id !== sessions.firstSession.id)
-  assert.ok(externalBlank, 'Native New Session opens a separate blank after a prompt starts a turn')
-  await page.locator(`[data-row-key=${JSON.stringify('session:' + externalBlank.id)}][aria-selected="true"]`).waitFor()
-  const fromMain = '比较本月各部门投入工时，按项目列出明细'
+  // Ordinary chat and the visual workspace now keep separate histories and drafts.
+  await waitForGalleryBinding(page)
+  const back = page.locator('.vw-welcome-bar').getByRole('button', { name: '返回智询', exact: true })
+  if (!await back.isVisible()) await page.locator('.vw-gallery-create:enabled').click({ timeout: 8000 })
+  await back.click({ timeout: 8000 })
+  await page.locator('.vw-gallery-shell').waitFor({ state: 'hidden' })
+  await page.getByRole('button', { name: '新建会话', exact: true }).last().click({ timeout: 8000 })
   const mainComposer = page.locator('[data-composer-input][contenteditable="true"]:visible').first()
-  await mainComposer.fill(fromMain)
-  await page.waitForFunction(text => document.querySelector('[data-composer-input][contenteditable="true"]')?.textContent.includes(text), fromMain)
+  await mainComposer.waitFor()
+  const mainDraft = '只保留在普通聊天中的输入'
+  await mainComposer.fill(mainDraft)
+  const workbenchRow = page.locator('[data-row-key=' + JSON.stringify('session:' + firstSession.id) + ']')
+  await workbenchRow.waitFor({ state: 'detached', timeout: 5000 }).catch(async () => {
+    assert.fail('Workbench chat in ordinary history: ' + JSON.stringify(await workbenchRow.evaluate(row => ({
+      branded: !!document.querySelector('meta[name="dsh-desktop-pilot-version"]'),
+      reserved: row.dataset.rowKey?.startsWith('session:session-vw-'),
+      onScreen: row.getClientRects().length > 0, inTree: !!row.closest('[role=tree]'),
+    }))))
+  })
+  assert.deepEqual((await galleryState(page)).sessions.map(session => session.id), [firstSession.id])
   await openWorkbenchPanel(page)
   await waitForGalleryBinding(page)
   await startGalleryCreation(page)
   const history = page.getByRole('region', { name: '历史会话', exact: true })
   const historyToggle = history.getByRole('button', { name: '历史会话', exact: true })
   assert.equal(await historyToggle.getAttribute('aria-expanded'), 'true')
-  await history.locator(`[data-gallery-session-id=${JSON.stringify(externalBlank.id)}][aria-pressed="true"]`).waitFor()
-  const restoredInput = page.locator('.vw-gallery-chat [data-gallery-conversation="' + externalBlank.id + '"] [data-composer-input]')
-  await restoredInput.waitFor()
-  assert.equal((await restoredInput.innerText()).trim(), fromMain)
-  assert.equal((await galleryState(page)).sessions.length, 2)
-  console.log('Main desktop draft continued in the same active workbench session without an extra blank.')
-  await startGalleryCreation(page)
-  await page.locator('.vw-gallery-create:enabled').waitFor()
   const nextBlank = history.locator('[data-gallery-session-id][aria-pressed="true"]').and(history.getByRole('button', { name: '新会话', exact: true }))
   await nextBlank.waitFor()
   const blankId = await nextBlank.getAttribute('data-gallery-session-id')
-  assert.equal(blankId, externalBlank.id, 'Workbench New Session reuses the blank opened outside the workbench')
-  console.log('Final desktop: both native and workbench New Session opened the same Session ID.')
+  assert.ok(blankId && blankId !== firstSession.id)
+  const input = page.locator('.vw-gallery-chat [data-gallery-conversation="' + blankId + '"] [data-composer-input]')
+  await input.waitFor()
+  assert.equal((await input.innerText()).trim(), '', 'Main chat draft must stay outside the workbench')
+  const visualDraft = '比较本月各部门投入工时，按项目列出明细'
+  await input.fill(visualDraft)
+  await page.locator('.vw-gallery-create:enabled').click()
+  await page.locator('.vw-gallery-welcome').waitFor()
+  await startGalleryCreation(page)
+  await input.waitFor()
+  assert.equal((await input.innerText()).trim(), visualDraft)
+  assert.equal((await galleryState(page)).sessions.length, 2)
+  assert.equal(await nextBlank.getAttribute('data-gallery-session-id'), blankId)
+  console.log('Final desktop: the main session stayed separate and the visual draft reopened in its original blank.')
   await firstHistoryRow.click()
   await firstHistoryRow.and(history.locator('[aria-pressed="true"]')).waitFor()
   await nextBlank.waitFor({ state: 'hidden' })
@@ -907,9 +931,9 @@ async function verifyInstalledGallery(page, proxyPort) {
   const restarted = await start(proxyPort)
   await openWorkbenchPanel(restarted)
   const persisted = await waitForGalleryBinding(restarted)
-  assert.deepEqual(persisted.sessions.map(session => session.id).sort(), [sessions.firstSession.id, blankId].sort())
+  assert.deepEqual(persisted.sessions.map(session => session.id).sort(), [firstSession.id, blankId].sort())
   assert.equal(await restarted.getByRole('dialog').count(), 0)
-  const selected = persisted.sessions.find(session => session.id === sessions.firstSession.id)
+  const selected = persisted.sessions.find(session => session.id === firstSession.id)
   assert.equal(selected?.name, generatedTitle)
   await startGalleryCreation(restarted)
   const restoredHistory = restarted.getByRole('region', { name: '历史会话', exact: true })
@@ -3386,6 +3410,15 @@ try {
   console.error(error.stack ?? String(error))
   console.error('Mocked model actions:', [...observed])
   for (const page of cdp?.contexts().flatMap(context => context.pages()) ?? []) {
+    if (acceptanceProfile && (projectMode || galleryMode)) {
+      console.error('Desktop gallery state:', await page.evaluate(() => ({
+        home: !!document.querySelector('[data-dce-hero-mark]'),
+        gallery: !!document.querySelector('.vw-gallery-shell'),
+        welcome: !!document.querySelector('.vw-gallery-welcome'),
+        actions: document.querySelectorAll('.vw-welcome-action:enabled').length,
+        hasError: !!document.querySelector('.vw-gallery-shell [role=alert]'),
+      })).catch(() => undefined))
+    }
     const controls = await page.getByRole('button').evaluateAll(nodes => nodes
       .map(node => node.getAttribute('aria-label') ?? '')
       .filter(label => /会话|模型|发送|Session|model|Send/u.test(label)).slice(0, 15)).catch(() => [])
