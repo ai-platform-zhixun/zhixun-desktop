@@ -1,5 +1,7 @@
 # People Insights · Standalone insights
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.59 · ac2bce6 · The People Insights welcome page opens on the organization chart. Left navigation and unit and department search remain available. workbench.test.mjs and check-local-book.mjs cover the initial selected chart, all units and switching views.
+
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.58 · e5663a0 · Feichuang, Feitai, the research center and administrative services use two shared illustrations in roster rows and employee headers. Head office retains page-scoped photos. organization-insights.test.mjs, check-local-book.mjs and package-windows-preview.spec.ts cover 777 employees, 337 head office photos and bundled labels.
 
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.57 · beaec5a · The roster keeps the workbench theme and table. Names open employee profiles. Group, unit and department navigation on the left replaces search and filter controls. Source upgrades no longer block the accepted preview. preview-hr.spec.ts covers source drift and invalid paths. package-windows-preview.spec.ts checks the entry version. check-local-book.mjs covers the directory, head office photos and membership. The group has 57 departments and 1,114 employees. Feitai has 8 departments and 165 employees.
