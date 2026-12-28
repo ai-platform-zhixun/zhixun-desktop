@@ -1,5 +1,7 @@
 # 跨端能力与验收对照
 
+2026-12-28 · A01 A02 A04 A05 P01 · [桌面首页与插件导航](desktop-home.zh.md)。智询桌面保留品牌欢迎区和主对话框，平铺普通历史，三个工作台直达并自动收起侧栏。独立 Web 与 Linux 后端不变，未作生产验收。
+
 [English](parity-cases.md) | 中文
 
 [总目录](README.zh.md) · [按编号查定制](product-capabilities.zh.md) · [证据与限制](verification.zh.md)

@@ -201,7 +201,7 @@
 | F135 | D04 | 屏蔽 | `desktop/apps/desktop/src/main.ts` | `disablePlugins` | 试点不提供此故障恢复动作，另验恢复路径 | 启动失败恢复分支 | 保留受管插件恢复约束 | 定位 · 注入启动失败并检查恢复选项 (`desktop/apps/desktop/tests/main-startup.spec.ts`) |
 | F136 | A01 | 替换 | `desktop/apps/desktop/src/main.ts` | `employeeAboutMessages` | 替换关于窗口标题及详情，检查不泄露环境信息 | 关于页资源替换 | 替换新版资源和版本来源 | 定位 · 解包核对图标、文案和版本 |
 | F137 | A01 | 替换 | `desktop/apps/desktop/src/main.ts` | `/mark.gif` | 试点替换启动标识及图标路径，查加载失败 | 关于页资源替换 | 替换新版资源和版本来源 | 定位 · 解包核对图标、文案和版本 |
-| F138 | A01 | 替换 | `desktop/apps/desktop/src/web-document.ts` | `dsh-desktop-pilot-version` | 注入产品版本标记，核对品牌、主题和多入口判断一致 | 关于页资源替换 | 替换新版资源和版本来源 | 定位 · 解包核对图标、文案和版本 |
+| F138 | A01 | 替换 | `desktop/apps/desktop/src/web-document.ts` | `dsh-desktop-pilot-version` | 注入产品版本标记，核对品牌、主题和多入口判断一致 | DesktopBrand.module.css 的主聊天 heroMark 和 heroTitle | 保留原动画和减少动态时的静图 | 定位 · 核对 760 像素窄窗及常用窗口 44/26 像素欢迎区 (`desktop/apps/web/tests/zhixun-pilot.e2e.ts`) |
 | F139 | A01 A09 | 修改 | `desktop/apps/desktop/src/main.ts` | `workspaceAdmission` | 试点先验证员工身份，分开检查 required、verified 和 preview | 员工准入与导航 | 迁移身份状态与桥接参数 | 定位 · 回放未验证、已验证及预览身份 |
 | F140 | A09 | 新增 | `desktop/apps/desktop/src/main.ts` | `EMPLOYEE_KEY_ARGUMENT` | 只给试点主窗口预加载员工 Key 桥，检查非授权窗口 | 员工准入与导航 | 迁移身份状态与桥接参数 | 定位 · 回放未验证、已验证及预览身份 |
 | F141 | A09 | 修改 | `desktop/packages/client/ui-settings-account/src/client/EmployeeKeySection.tsx` | `EmployeeKey` | 验证更换、失败及重登，不继承旧权限 | 员工准入与导航 | 迁移身份状态与桥接参数 | 定位 · 回放未验证、已验证及预览身份 |
@@ -222,14 +222,14 @@
 | F151 | A02 | 屏蔽 | `desktop/packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx` | `canPin` | 固定布局下不提供置顶动作，复查展开项 | 固定侧栏动作过滤 | 移植固定模式下的动作清单 | 定位 · 枚举固定与可编辑布局动作 |
 | F152 | A02 | 屏蔽 | `desktop/packages/client/ui-entry-customization/src/client/index.ts` | `conversation.session.header.views.actions` | 试点提前返回，跳过对话视图定制槽 | 固定侧栏动作过滤 | 移植固定模式下的动作清单 | 定位 · 枚举固定与可编辑布局动作 |
 | F153 | A02 | 屏蔽 | `desktop/packages/client/ui-entry-customization/src/client/index.ts` | `sidebar.right.tab.guide.actions` | 同一返回跳过右栏引导动作，检查右栏仍能打开 | 固定侧栏动作过滤 | 移植固定模式下的动作清单 | 定位 · 枚举固定与可编辑布局动作 |
-| F154 | A02 A05 | 修改 | `desktop/packages/client/ui-sidebar/src/client/SidebarRoot.tsx` | `isPinned` | 按 dsh-market-pro、skills-manager、dceh-skills、schedules 识别固定项，查缺插件 | 固定项排序和折叠 | 迁移固定顺序与展开条件 | 定位 · 覆盖空列表、全固定、混合列表 |
-| F155 | A02 | 修改 | `desktop/packages/client/ui-sidebar/src/client/SidebarRoot.tsx` | `launchers.sort` | 有入口动作时计划任务排后，核对切换 | 固定项排序和折叠 | 迁移固定顺序与展开条件 | 定位 · 覆盖空列表、全固定、混合列表 |
+| F154 | A02 A05 | 修改 | `desktop/packages/client/ui-sidebar/src/client/SidebarRoot.tsx` | `isPinned` | 智询仅展示已注册的技能、文档、人力和数图，通用宿主仍读固定偏好 | desktopPanels 按 main 键选取 | 保留插件标识和缺席隐藏规则 | 定位 · 无菜单提供方也按白名单展示 (`desktop/packages/client/ui-sidebar/tests/panel-list.client.spec.tsx`) |
+| F155 | A02 | 修改 | `desktop/packages/client/ui-sidebar/src/client/SidebarRoot.tsx` | `launchers.sort` | 旧任务末位排序退出，顺序由技能、文档、人力、数图固定 | RC2 迁至 ui-sidebar/src/client/desktop-panels.tsx 的 desktopPanels | 按实际主面板装入与释放更新 | 定位 · 乱序安装和卸载不重排其余入口 (`desktop/packages/client/ui-sidebar/tests/panel-list.client.spec.tsx`) |
 | F156 | A02 | 屏蔽 | `desktop/packages/client/ui-sidebar/src/client/SidebarRoot.tsx` | `canUnpin` | 禁用取消置顶，核对固定项保持 | 固定项排序和折叠 | 迁移固定顺序与展开条件 | 定位 · 覆盖空列表、全固定、混合列表 |
-| F157 | A02 | 屏蔽 | `desktop/packages/client/ui-sidebar/src/client/SidebarRoot.tsx` | `launchers.length` | 仅有可展开余项才显示试点更多菜单，查全部固定时消失 | 固定项排序和折叠 | 迁移固定顺序与展开条件 | 定位 · 覆盖空列表、全固定、混合列表 |
-| F158 | A05 | 修改 | `desktop/packages/client/ui-workspace/src/client/settings/startup-session.ts` | `defaultStartupSession` | 试点默认 welcome，其他默认 last-session，查已有偏好 | 启动会话选择 | 保留欢迎页与历史回退顺序 | 定位 · 分别用已有轮次和仅有草稿的空会话重启，检查会话 ID 与输入框 |
+| F157 | A02 | 屏蔽 | `desktop/packages/client/ui-sidebar/src/client/SidebarRoot.tsx` | `launchers.length` | 智询不提供面板更多菜单，保留左下设置 | RC2 迁至 ui-sidebar/src/client/index.ts 的 entryActions | 保留通用宿主菜单和固定行为 | 定位 · 自动化、市场和其他工作台不可从面板菜单进入 (`desktop/packages/client/ui-sidebar/tests/panel-list.client.spec.tsx`) |
+| F158 | A05 | 修改 | `desktop/packages/client/ui-workspace/src/client/settings/startup-session.ts` | `defaultStartupSession` | 默认欢迎页，尊重上次会话偏好，自动选择跳过文档和数图专用工作区 | navigation.ts 的 chatWorkspaces 与启动选项 | 保留历史归属及缺省目录初始化 | 定位 · 两种启动偏好跳过最近数图会话 (`desktop/packages/client/ui-workspace/tests/workspaces-service.client.spec.ts`) |
 | F159 | A05 A06 | 新增 | `desktop/packages/client/ui-workspace/src/client/index.ts` | `requestSessionDelete` | 试点提供删除请求，检查重复点击 | 会话删除事件与视图 | 对齐确认、通知和缓存失效 | 定位 · 回放取消与确认，重开核对历史 |
 | F160 | A05 A06 | 新增 | `desktop/packages/client/ui-workspace/src/client/index.ts` | `workspace.session-delete` | 试点注册删除确认弹窗，核对取消不删文件 | 会话删除事件与视图 | 对齐确认、通知和缓存失效 | 定位 · 回放取消与确认，重开核对历史 |
-| F161 | A05 | 修改 | `desktop/packages/client/ui-workspace/src/client/workbench-history.ts` | `historyRows` | 主聊过滤工作台历史投影，核对搜索和原始数据 | 会话删除事件与视图 | 对齐确认、通知和缓存失效 | 定位 · 回放取消与确认，重开核对历史 |
+| F161 | A05 | 修改 | `desktop/packages/client/ui-workspace/src/client/workbench-history.ts` | `historyRows` | 智询平铺普通会话，隐藏工作区分组与添加按钮，文件仍可搜索回访 | WorkspaceBrowser 按提供方和 session-vw- 标识过滤 | 不改写偏好、顺序、文件或原会话 | 定位 · 同名普通聊天保留，文档与数图不进列表 (`desktop/packages/client/ui-workspace/tests/workspace-browser.client.spec.tsx`) |
 | F162 | A03 | 替换 | `desktop/packages/client/ui-chat/src/client/apply.ts` | `zhDesktopPilot` | 试点中文运行状态使用专门文案，检查非中文回退 | 运行状态本地化 | 迁移状态枚举与词条 | 定位 · 快照运行、停止、完成标签 |
 | F163 | C02 | 修改 | `desktop/packages/client/ui-model-selection/src/client/service.ts` | `setManagedModel` | 受管目录改走专用模型选择，普通目录走 selectModel | 模型偏好写入 | 迁移默认值与会话覆盖优先级 | 定位 · 切换模型后捕获下一轮参数 |
 | F164 | C02 | 屏蔽 | `desktop/packages/client/ui-model-selection/src/client/directory.ts` | `reasoningEffort` | 受管时不取普通推理强度默认值，查请求 | 模型偏好写入 | 迁移默认值与会话覆盖优先级 | 定位 · 切换模型后捕获下一轮参数 |
@@ -246,7 +246,7 @@
 | F170 | A02 | 修改 | `desktop/packages/client/ui-theme/src/client/FontFamilyRow.tsx` | `FontFamilyRow` | 字体行，切换与回退后核对布局 | 偏好设置组件 | 映射存储键与初始值 | 定位 · 改值重启并读取界面及存储 |
 | F171 | A02 | 修改 | `desktop/packages/client/ui-theme/src/client/FontSizeRow.tsx` | `FontSizeRow` | 桌面会话正文和输入默认 13 像素，保留显式偏好及代码、终端独立字号。收紧侧栏、菜单、工作区和通用控件 | 偏好设置组件 | 保留 fontSize 键与快捷增减，同步 theme-settings.ts、base.css 和控件字号 | 定位 · 检查主题缺省值、显式设置、快捷增减和宽窄窗显示 (`desktop/packages/client/ui-theme/src/theme-settings.ts` `desktop/packages/client/ui-theme/tests/theme.client.spec.ts` `desktop/packages/client/ui-theme/src/styles/base.css`) |
 | F172 | A02 | 修改 | `desktop/packages/client/ui-layout/src/client/AppFrame.tsx` | `AppFrame` | 外壳布局，复查主题和快捷键显示 | 应用外壳布局 | 迁移主题与快捷键容器 | 定位 · 快照深浅主题及键位提示 |
-| F173 | A04 C03 | 新增 | `desktop/packages/client/ui-conversation/src/client/input/office-scenes.ts` | `withOfficeScene` | 首问组装办公场景，取消选择应保留草稿 | 办公场景路由 | 按场景和技能名重绑 | 定位 · 捕获点击后的会话参数与缺技能回退 |
+| F173 | A04 C03 | 新增 | `desktop/packages/client/ui-conversation/src/client/input/office-scenes.ts` | `withOfficeScene` | 首页保留智询欢迎区，退役五个场景按钮、示例与常驻工作区行。保留历史场景编码 | ConversationContent.tsx 的 desktopHome 与 InputBar.tsx 原生输入 | 保留草稿、附件和缺少工作区时的恢复入口 | 定位 · 空白首页可输入且无场景控件 (`desktop/apps/web/tests/zhixun-pilot.e2e.ts`) |
 | F174 | A04 B03 | 配置 | `desktop/packages/skill/tool-skill/src/office-scenes.ts` | `创作文档` | office、office-docx、team-communication、weekly-review、policy-process-draft | 办公场景路由 | 按场景和技能名重绑 | 定位 · 捕获点击后的会话参数与缺技能回退 |
 | F175 | A04 B03 | 配置 | `desktop/packages/skill/tool-skill/src/office-scenes.ts` | `研读资料` | office、material-check、evidence-evaluation | 办公场景路由 | 按场景和技能名重绑 | 定位 · 捕获点击后的会话参数与缺技能回退 |
 | F176 | A04 B03 | 配置 | `desktop/packages/skill/tool-skill/src/office-scenes.ts` | `分析数据` | office、office-xlsx、table-clean-merge、table-reconciliation、data-summary-charts | 办公场景路由 | 按场景和技能名重绑 | 定位 · 捕获点击后的会话参数与缺技能回退 |

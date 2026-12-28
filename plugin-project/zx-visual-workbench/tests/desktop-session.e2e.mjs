@@ -600,27 +600,17 @@ async function openWorkbenchPanel(page, capture) {
   const panel = page.locator('.vw-gallery-shell, .vw-canvas-shell').first()
   if (!await panel.isVisible()) {
     const name = /^(数图工作台|Visual Workbench)$/iu
-    const drawer = page.locator('.dsh-wt_publishedDrawer')
-    await drawer.waitFor({ timeout: 10000 })
-    const more = page.getByRole('button', { name: /^(更多|More)$/iu }).and(page.locator('button[aria-haspopup="menu"]')).first()
-    if (await more.isVisible()) {
-      await more.click({ timeout: 8000 })
-      await page.getByRole('menuitem').first().waitFor({ timeout: 8000 })
-      assert.equal(await page.getByRole('menuitem', { name }).count(), 0, '数图工作台 must not also appear in the top More menu')
-      await page.keyboard.press('Escape')
-    }
-    const catalog = drawer.getByRole('navigation', { name: /^(工作台|Worktable)$/iu })
+    const catalog = page.getByRole('navigation', { name: /^(全局面板|Global panels)$/iu })
     const entry = catalog.getByRole('button', { name })
-    if (!await entry.isVisible()) {
-      await drawer.getByRole('button', { name: /^(工作台|Worktable)$/iu }).click({ timeout: 8000 })
-    }
-    assert.equal(await catalog.getByRole('button', { name: /^(总控台|Console)$/iu }).count(), 0)
+    const expand = page.getByRole('button', { name: /^(打开侧边栏|展开侧边栏|展开侧栏|Open sidebar|Expand sidebar)$/iu }).first()
+    if (await expand.isVisible()) await expand.click()
     await entry.waitFor()
-    const fills = await entry.locator('svg rect[fill]').evaluateAll(shapes => shapes.map(shape => shape.getAttribute('fill')))
-    assert.equal(new Set(fills).size, 4, 'The original four colors must appear in the Worktable icon')
-    const edges = await drawer.locator('.dsh-wt_layoutName:visible').evaluateAll(labels => labels.map(label => label.getBoundingClientRect().left))
-    if (edges.length > 1) assert.ok(Math.max(...edges) - Math.min(...edges) <= 0.5, 'Drawer labels must share a leading edge')
-    if (capture) await capture('drawer', drawer)
+    assert.equal(await entry.count(), 1)
+    assert.equal(await page.locator('.dsh-wt_publishedDrawer').count(), 0)
+    assert.equal(await entry.locator('svg').count(), 1)
+    const edges = await catalog.locator('button svg').evaluateAll(icons => icons.map(icon => icon.getBoundingClientRect().left))
+    assert.ok(Math.max(...edges) - Math.min(...edges) <= 0.5, 'Panel icons must share a leading edge')
+    if (capture) await capture('navigation', catalog)
     await entry.click({ timeout: 8000 })
     await panel.waitFor({ timeout: 10000 })
     await page.waitForFunction(() => {
@@ -3271,8 +3261,8 @@ async function verifyProjectConversation(page, proxyPort) {
     await shell.screenshot({
       path: join(root, 'dist/dce-super-harness/zx-visual-workbench-layout.png'), scale: 'css',
     })
-    await page.locator('.dsh-wt_publishedDrawer').screenshot({
-      path: join(root, 'dist/dce-super-harness/zx-visual-workbench-drawer.png'), scale: 'css',
+    await page.getByRole('navigation', { name: /^(全局面板|Global panels)$/iu }).screenshot({
+      path: join(root, 'dist/dce-super-harness/zx-visual-workbench-navigation.png'), scale: 'css',
     })
     await collapse.click()
   }

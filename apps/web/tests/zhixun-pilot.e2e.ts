@@ -5,24 +5,25 @@ import { serveWebDocument } from '../../desktop/src/web-document.ts'
 import { employeeDesktopVersion, employeeWelcomeBrand } from '../../desktop/src/locale.ts'
 import { launchWebScaffold, watchConsole } from './scaffold.ts'
 
-// Keep the acceptance cases independent of the browser-only implementation.
-const examples = new Map([
-  ['创作文档', '把这份草稿改成全员系统维护通知，写清时间、影响和联系人。'],
-  ['研读资料', '这份 PDF 里的差旅报销要经过哪些审批？请标出页码。'],
-  ['分析数据', '按部门汇总上月费用，找出超预算最多的部门。'],
-  ['制作 PPT', '把这份月报做成 5 页汇报 PPT，突出进展和下一步。'],
-  ['整理会议', '整理会议纪要，列出已定事项、负责人和截止日期。'],
+const desktopLabels = new Map([
+  ['dsh-skills-manager', '技能'],
+  ['zx-office', '文档工作台'],
+  ['zx-hr-profile', '人力工作台'],
+  ['zx-visual-workbench', '数图工作台'],
 ])
 
 // The parent verifies and unpacks the selected archives before starting this opt-in test.
 const fixture = process.env.ZHIXUN_PILOT_BUNDLES
-it.runIf(fixture)('activates the Desktop pilot bundles and renders the workbench drawer', async () => {
+it.runIf(fixture)('activates installed panels and verifies the selected desktop navigation', async () => {
   const dirs = JSON.parse(fixture!) as string[]
   const names = dirs.map(dir => basename(dir))
   expect(names.filter(name => /^dsh-mnemon(?:-|$)/iu.test(name))).toEqual([])
   const alone = process.env.ZHIXUN_PILOT_ALONE
+  // Other workbenches remain independently testable in the generic Harness fixture.
+  const legacyProbe = !!alone && !desktopLabels.has(alone)
   if (alone) {
-    expect([...names].sort()).toEqual([alone, 'dsh-worktable', 'zhixun_sidebar'].sort())
+    const dependencies = legacyProbe ? ['dsh-worktable', 'zhixun_sidebar'] : ['zhixun_sidebar']
+    expect([...names].sort()).toEqual([alone, ...dependencies].sort())
   } else expect(names).toEqual(expect.arrayContaining(['dsh-worktable', 'zx-office', 'dsh-skills-manager']))
   const scaffold = await launchWebScaffold({
     firstUse: true,
@@ -62,7 +63,7 @@ it.runIf(fixture)('activates the Desktop pilot bundles and renders the workbench
       document.head.insertAdjacentHTML('afterbegin', tags)
     })
     observer.observe(document, { childList: true, subtree: true })
-  }, { expected: origin, tags: meta! })
+  }, { expected: origin, tags: legacyProbe ? '' : meta! })
   const officeErrors: string[] = []
   const officeCalls = new Set<string>()
   page.on('response', response => {
@@ -101,78 +102,82 @@ it.runIf(fixture)('activates the Desktop pilot bundles and renders the workbench
   expect(result.ok, result.error?.code).toBe(true)
   expect(scaffold.ctx.agentPresets.isFixed).toBe(true)
   expect(scaffold.ctx.get('pluginManager')).toBeUndefined()
+  const input = page.locator('[data-composer-input][contenteditable=true]:visible').first()
+  await input.waitFor({ timeout: 20_000 })
   const drawer = page.locator('.dsh-wt_publishedDrawer')
-  await drawer.waitFor({ state: 'visible', timeout: 20_000 })
-  expect(warnings).toEqual([])
-  expect(pageErrors).toEqual([])
-  const group = page.getByRole('group', { name: '办公场景' })
-  await group.waitFor({ timeout: 12_000 })
-  expect(await group.getByRole('button').allInnerTexts()).toEqual([...examples.keys()])
-  await expect.poll(() => group.getByRole('button').first().isEnabled()).toBe(true)
-  const checkWindow = async (surface: 'scenes' | 'office') => {
-    for (const [width, height, colorScheme] of [[1200, 760, 'dark'], [1440, 900, 'light']] as const) {
+  const navigation = page.getByRole('navigation', { name: '全局面板' })
+  const expected = [...desktopLabels].flatMap(([name, label]) => names.includes(name) ? [label] : [])
+  const rows = navigation.getByRole('button')
+  const hasOffice = names.includes('zx-office')
+  const office = navigation.getByRole('button', { name: '文档工作台', exact: true })
+  const checkWindow = async (surface: 'home' | 'office') => {
+    for (const [width, height, colorScheme] of [[1000, 720, 'dark'], [1440, 900, 'light']] as const) {
       await page.setViewportSize({ width, height })
       await page.emulateMedia({ colorScheme })
       await expect.poll(() => page.evaluate(() => document.documentElement.style.colorScheme)).toBe(colorScheme)
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-      if (surface === 'scenes') {
-        for (const name of examples.keys()) await group.getByRole('button', { name, exact: true }).click({ trial: true })
+      if (surface === 'home') {
+        await expect.poll(() => rows.evaluateAll(nodes => nodes.map(el => el.getAttribute('aria-label')))).toEqual(expected)
+        for (const label of expected) await navigation.getByRole('button', { name: label, exact: true }).click({ trial: true })
+        const greeting = page.getByText('让我们一起拥抱智能时代', { exact: true })
+        const logo = page.locator('img[data-dce-hero-mark]')
+        await greeting.waitFor()
+        await expect.poll(() => logo.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+        expect(await logo.evaluate(node => node.getBoundingClientRect().width)).toBe(44)
+        expect(await greeting.evaluate(node => getComputedStyle(node).fontSize)).toBe('26px')
+        expect(await drawer.count()).toBe(0)
+        expect(await page.getByRole('button', {
+          name: /^(选择工作区|添加工作区|插件 · 技能|自动化任务|创作文档|研读资料|分析数据|制作 PPT|整理会议|个人工作台|智询记忆管理)$/,
+        }).count()).toBe(0)
+        expect(await page.getByRole('group', { name: '办公场景' }).count()).toBe(0)
+        expect(await page.getByTestId('mnemon-canvas').count()).toBe(0)
+        await page.getByRole('button', { name: '搜索会话', exact: true }).waitFor()
+        await input.click({ trial: true })
       } else {
         await page.locator('.zx-office').waitFor({ state: 'visible' })
       }
       const output = process.env.ZHIXUN_PILOT_SCREENSHOTS
-      if (output) {
-        await page.screenshot({
-          path: resolve(output, surface + '-' + colorScheme + '.png'), animations: 'disabled',
-        })
-      }
+      if (output) await page.screenshot({ path: resolve(output, surface + '-' + colorScheme + '.png'), animations: 'disabled' })
     }
   }
-  const marks = page.locator('img[data-dce-brand-mark], img[data-dce-hero-mark]')
-  await expect.poll(() => marks.evaluateAll(nodes => nodes.filter(node => (node as HTMLImageElement).naturalWidth > 0).length)).toBeGreaterThanOrEqual(2)
-  await checkWindow('scenes')
-  const input = page.locator('[data-composer-input][contenteditable=true]:visible').first()
-  const fill = page.getByRole('button', { name: '填入示例', exact: true })
-  for (const [name, example] of examples) {
-    const button = group.getByRole('button', { name, exact: true })
-    await button.click()
-    await fill.waitFor()
-    expect(await group.locator('[aria-pressed=true]').count()).toBe(1)
-    const upload = page.getByRole('button', { name: '上传材料', exact: true })
-    await upload.waitFor()
-    if (name === '创作文档') {
-      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), upload.click()])
-      await chooser.setFiles([])
+  const openSidebar = page.getByRole('button', { name: /^(打开侧边栏|展开侧边栏|展开侧栏|Open sidebar|Expand sidebar)$/i }).first()
+  const newChat = page.getByRole('button', { name: '新建会话', exact: true }).last()
+  if (!legacyProbe) {
+    await expect.poll(() => page.locator('img[data-dce-brand-mark]').evaluateAll(nodes =>
+      nodes.some(node => (node as HTMLImageElement).naturalWidth > 0))).toBe(true)
+    await page.setViewportSize({ width: 760, height: 680 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const still = page.locator('img[data-dce-hero-mark]')
+    await expect.poll(() => still.evaluate((node) => {
+      const image = node as HTMLImageElement
+      return image.currentSrc.endsWith('/icon.png') && image.naturalWidth > 0
+    })).toBe(true)
+    expect(await still.evaluate(node => node.getBoundingClientRect().width)).toBe(34)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(760)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect.poll(() => still.evaluate(node => (node as HTMLImageElement).currentSrc)).toMatch(/\/mark\.gif$/u)
+    await checkWindow('home')
+    await input.fill('仅核对输入，保留草稿')
+    await expect.poll(() => input.textContent()).toContain('仅核对输入')
+    if (names.includes('dsh-skills-manager')) {
+      await navigation.getByRole('button', { name: '技能', exact: true }).click()
+      await page.locator('.dssm-main-panel').waitFor()
+      expect(await page.locator('.dsh_market_resourceMain').count()).toBe(0)
+      await newChat.click()
+      await input.waitFor()
     }
-    await fill.click()
-    await expect.poll(() => input.textContent()).toContain(example)
-    await input.press('ControlOrMeta+a')
-    await input.press('Backspace')
-    await fill.waitFor()
-    await button.click()
-    await expect.poll(() => group.locator('[aria-pressed=true]').count()).toBe(0)
+    if (names.includes('zx-hr-profile')) {
+      await navigation.getByRole('button', { name: '人力工作台', exact: true }).click()
+      await page.locator('.zx-hr').waitFor()
+      await openSidebar.waitFor()
+      await page.getByRole('button', { name: '返回主会话', exact: true }).click()
+      await input.waitFor()
+      await expect.poll(() => openSidebar.isVisible()).toBe(false)
+    }
   }
-  // Check both sidebar placements using the actual desktop plugin set.
-  const memoryName = /^(智询记忆管理|Zhixun Memory)$/u
-  expect(await page.getByRole('button', { name: memoryName }).count()).toBe(0)
-  expect(await page.getByTestId('mnemon-canvas').count()).toBe(0)
-  const more = page.getByRole('button', { name: /^(更多|More)$/i }).first()
-  if (await more.isVisible()) {
-    await more.click()
-    expect(await page.getByRole('menuitem', { name: memoryName }).count()).toBe(0)
-    await page.keyboard.press('Escape')
-  }
-  const office = drawer.getByRole('button', { name: /文档工作台|Document workbench/ })
-  const personal = drawer.getByRole('button', { name: /个人工作台|Personal worktable/ })
-  if (!await personal.isVisible()) await drawer.getByRole('button', { name: /^(工作台|Worktable)$/ }).click()
-  const hasOffice = names.includes('zx-office')
-  expect(await office.count()).toBe(hasOffice ? 1 : 0)
-  await personal.click()
-  await page.locator('.dsh-wt_publishedPage').waitFor()
-  await page.locator('.dsh-wt_publishedBack').click()
-  await personal.waitFor()
+
   if (names.includes('zx-visual-workbench')) {
-    await drawer.getByRole('button', { name: /数图工作台|Visual Workbench/ }).click()
+    await navigation.getByRole('button', { name: '数图工作台', exact: true }).click()
     const gallery = page.locator('.vw-gallery-sidebar')
     await gallery.waitFor()
     if (alone) {
@@ -187,11 +192,11 @@ it.runIf(fixture)('activates the Desktop pilot bundles and renders the workbench
       await action('保存模板')
       await page.getByText('已保存为我的模板。', { exact: true }).waitFor()
     }
-    await page.getByRole('button', { name: /^(打开侧边栏|展开侧边栏|展开侧栏|Open sidebar|Expand sidebar)$/i }).first().click()
-    await personal.click()
-    await page.locator('.dsh-wt_publishedBack').click()
+    await openSidebar.click()
+    await newChat.click()
+    await input.waitFor()
   }
-  if (names.includes('zx-code-workbench')) {
+  if (legacyProbe && names.includes('zx-code-workbench')) {
     await drawer.getByRole('button', { name: /代码知识工作台|Code knowledge workbench/ }).click()
     const code = page.locator('.ck-app')
     await code.waitFor()
@@ -209,7 +214,7 @@ it.runIf(fixture)('activates the Desktop pilot bundles and renders the workbench
     await page.getByRole('button', { name: '返回智询会话' }).first().click()
     await page.locator('.ck-app').waitFor({ state: 'hidden' })
   }
-  if (names.includes('zx-governance')) {
+  if (legacyProbe && names.includes('zx-governance')) {
     await drawer.getByRole('button', { name: /数据治理工作台|Data governance workbench/ }).click()
     const desk = page.locator('.gov')
     await desk.getByText('数据治理工作台', { exact: true }).waitFor()
@@ -238,7 +243,7 @@ it.runIf(fixture)('activates the Desktop pilot bundles and renders the workbench
     await desk.getByRole('button', { name: '返回智询' }).click()
     await desk.waitFor({ state: 'hidden' })
   }
-  if (names.includes('zx-data-workbench')) {
+  if (legacyProbe && names.includes('zx-data-workbench')) {
     await drawer.getByRole('button', { name: /业务本体工作台|Ontology workbench/i }).click()
     const desk = page.locator('.zx-onto')
     await desk.getByRole('button', { name: '载入六表样本' }).click()
@@ -254,6 +259,7 @@ it.runIf(fixture)('activates the Desktop pilot bundles and renders the workbench
     return
   }
   await office.click()
+  await openSidebar.waitFor()
   await page.locator('.zx-office').waitFor({ state: 'visible', timeout: 15_000 })
   if (engine) {
     await expect.poll(() => !!officeOrigin, { timeout: 40_000 }).toBe(true)

@@ -1,5 +1,7 @@
 # 智询定制目录
 
+A02、A04、A05、P01 · [桌面首页与插件导航](desktop-home.zh.md)
+
 P15 · [本地文件 0.1.49](portrait-local-data.zh.md)
 
 C02 · F054 · F306–F314 · H008–H009　[OpenCode Go 开发预览](opencode-go.zh.md)　默认保留 MiMo，聊天与工作台可选择 DeepSeek V4.1 Flash。

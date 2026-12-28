@@ -1,7 +1,7 @@
 /** Workspace archive and directory UI capability. */
 
 import { Service, type Context } from '@deepseek-ai/cordis'
-import type { WorkbenchHistory } from './workbench-history.ts'
+import { isWorkbenchWorkspace, visualSession, type WorkbenchHistory } from './workbench-history.ts'
 import type { AccessEffect, RemoteEndpoint } from '@deepseek-ai/dsh-api-remote-access/client'
 import type { ClientRemote, DirectoryListing, RemoteFailure } from '@deepseek-ai/dsh-api-remotes/client'
 import type {
@@ -228,6 +228,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
    * besides the main-view Session; absent until a value arrives, and followed while it changes.
    * @param startupSession - reads the page startup selection opens: the saved Session or the
    * welcome page's blank Session.
+   * @param desktopPilot - exclude workbench-owned destinations from automatic chat selection.
    */
   constructor(
     ctx: Context,
@@ -238,6 +239,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     private readonly notify: (toast: RowToast) => void,
     recentViewLimit: ObservableSnapshot<number | undefined>,
     private readonly startupSession: () => StartupSession = () => 'last-session',
+    private readonly desktopPilot = false,
   ) {
     super(ctx, 'uiWorkspace')
     this.recentViews = new RecentSessionViews(sessions, workspaces, ctx.uiSession.sessionStatus, recentViewLimit)
@@ -411,12 +413,13 @@ class UiWorkspaceService extends Service implements UiWorkspace {
       || (draftOptions.whenDraftExists ?? (draftOptions.clearPreviousDraft === true ? 'replace' : 'keep')) === 'replace')
     const workspace = this.workspaces.list.getSnapshot()
     const sessions = this.sessions.list.getSnapshot()
+    const candidates = this.chatWorkspaces(workspace.items)
     const current = this.mainReference?.sessionId
     const currentWorkspaceId = current === undefined
       ? undefined
-      : workspace.items.find(item => item.sessionIds.includes(current))?.workspaceId
+      : candidates.find(item => item.sessionIds.includes(current))?.workspaceId
     const recent = workspace.phase === 'ready' && sessions.phase === 'ready'
-      ? recentWorkspace(workspace.items, sessions.byId)
+      ? recentWorkspace(candidates, sessions.byId)
       : undefined
     const target = workspaceId ?? currentWorkspaceId ?? recent
     if (target === undefined) {
@@ -560,6 +563,10 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     }
   }
 
+  private chatWorkspaces(items: readonly WorkspaceView[]): readonly WorkspaceView[] {
+    return this.desktopPilot ? items.filter(item => !isWorkbenchWorkspace(item)) : items
+  }
+
   /**
    * Open the startup destination: the saved selection or, when the welcome
    * page is elected, the first eligible blank of the most recent Workspace.
@@ -567,16 +574,22 @@ class UiWorkspaceService extends Service implements UiWorkspace {
    * other packages keep reading the Session the main view shows.
    */
   private async restoreSelection(workspaces: WorkspaceSnapshot, sessions: SessionListState): Promise<void> {
-    const saved: MainSelection = this.startupSession() === 'welcome' ? {} : this.selection.getSnapshot()
+    const candidates = this.chatWorkspaces(workspaces.items)
+    const previous = this.selection.getSnapshot()
+    const id = previous.subagentAddress?.parentSessionId ?? previous.sessionId
+    const owned = this.desktopPilot && id !== undefined && (visualSession(id)
+      || this.workbenchHistory.getSnapshot()?.sessionIds.has(id)
+      || workspaces.items.some(item => item.sessionIds.includes(id) && isWorkbenchWorkspace(item)))
+    const saved: MainSelection = this.startupSession() === 'welcome' || owned ? {} : previous
     if (saved.subagentAddress !== undefined) {
       this.replaceMain(saved.subagentAddress, this.lifetime.signal, 'preserve')
       return
     }
     const summary = saved.sessionId === undefined ? undefined : sessions.byId[saved.sessionId]
     const workspace = summary === undefined ? undefined
-      : workspaces.items.find(item => item.sessionIds.includes(summary.id))
-    const recent = workspace?.workspaceId ?? recentWorkspace(workspaces.items, sessions.byId)
-    const startupWorkspace = workspaces.items.find(item => item.workspaceId === recent)
+      : candidates.find(item => item.sessionIds.includes(summary.id))
+    const recent = workspace?.workspaceId ?? recentWorkspace(candidates, sessions.byId)
+    const startupWorkspace = candidates.find(item => item.workspaceId === recent)
     const legacyDocuments = startupWorkspace === undefined ? undefined : legacyDesktopDocuments(startupWorkspace.path)
     if (legacyDocuments !== undefined) {
       const navigation = this.beginRestoration()
@@ -600,7 +613,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
       sessionId = await this.restoreBlank(workspace.workspaceId, summary.id)
     }
     let target = recent
-    if (target === undefined && workspaces.items.length === 0 && sessions.ids.length === 0) {
+    if (target === undefined && candidates.length === 0 && (this.desktopPilot || sessions.ids.length === 0)) {
       const prepared = await this.initializeDefaultWorkspace(navigation)
       if (navigation.aborted) return
       target = prepared?.workspaceId

@@ -1,5 +1,7 @@
 # Desktop and Web scenarios
 
+2026-12-28 · A01 A02 A04 A05 P01 · [Desktop Home and plugin navigation](desktop-home.md). Desktop retains the greeting and composer, lists ordinary chats in one list and collapses the sidebar on entry to each workbench. Standalone Web and Linux are unchanged. Production verification is pending.
+
 English | [中文](parity-cases.zh.md)
 
 [Index](README.md) · [Features by ID](product-capabilities.md) · [Evidence and limits](verification.md)

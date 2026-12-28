@@ -176,6 +176,32 @@ function rerender(b: ReturnType<typeof mount>, overrides: Partial<WorkspaceBrows
 }
 
 describe('WorkspaceBrowser', () => {
+  it('flattens desktop history without changing the saved grouping or treating a chat title as ownership', () => {
+    const marker = document.createElement('meta')
+    marker.name = 'dsh-desktop-pilot-version'
+    document.head.append(marker)
+    try {
+      const b = mount({
+        useSessions: hook(sessionState([summary('word-one', 1), summary('AI 制图', 2), summary('session-vw-gallery-123', 3)])),
+        useWorkspaces: hook(workspaceState([workspace('office', ['word-one']), workspace('main', ['AI 制图']),
+          workspace('gallery', ['session-vw-gallery-123'])])),
+        useWorkbenchHistory: hook({ sessionIds: new Set(['word-one']), open: vi.fn(), search: async () => [] }),
+      })
+      act(() => { b.store.actions.setGroupBy('workspace-tree') })
+      expect(b.store.getSnapshot().groupBy).toBe('workspace-tree')
+      expect(screen.getByText('AI 制图')).toBeDefined()
+      expect(screen.queryByText('main')).toBeNull()
+      expect(screen.queryByText('word-one')).toBeNull()
+      expect(screen.queryByText('session-vw-gallery-123')).toBeNull()
+      expect(screen.queryByRole('button', { name: zh['workspace.add'] })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: zh['viewOptions.label'] }))
+      expect(screen.queryByText(zh['groupBy.workspace'])).toBeNull()
+      expect(screen.getByText(zh['orderBy.updated'])).toBeDefined()
+    } finally {
+      marker.remove()
+    }
+  })
+
   it.each(['workspace', 'flat', 'ungrouped'] as const)('passes the standard menu factory through the %s list', (mode) => {
     const preferences = createWorkspaceViewStore().create()
     preferences.actions.setGroupBy(mode === 'flat' ? 'flat' : 'workspace')

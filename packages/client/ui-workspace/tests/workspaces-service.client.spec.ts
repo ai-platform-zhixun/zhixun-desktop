@@ -281,6 +281,7 @@ interface BenchOptions {
   readonly sessions?: SessionListState
   readonly configureSessions?: (sessions: FakeSessions) => void
   readonly startupSession?: () => StartupSession
+  readonly desktopPilot?: boolean
 }
 
 function bench(options: BenchOptions = {}) {
@@ -318,6 +319,7 @@ function bench(options: BenchOptions = {}) {
     notify,
     createSnapshotStore<number | undefined>(10),
     options.startupSession,
+    options.desktopPilot,
   )
   return { ctx, directoryPicker, sessions, uiWorkspace, workspaces, layout, selectPanel, view, notify, requestDraftInitialization, status }
 }
@@ -1288,6 +1290,21 @@ describe('UiWorkspaceService', () => {
   })
 
   describe('welcome-page startup', () => {
+    it.each(['last-session', 'welcome'] as const)('skips the visual workspace on desktop %s', async (startup) => {
+      const chart = sid('session-vw-gallery-123')
+      persistSelection({ sessionId: chart })
+      const b = bench({
+        desktopPilot: true, startupSession: () => startup,
+        workspaces: workspaceState([workspace('recent', [chart]), workspace('ordinary', [sid('blank')])]),
+        sessions: sessionState([
+          summary('session-vw-gallery-123', { cwd: '/w/recent', updatedAt: 5 }),
+          summary('blank', { blank: true, cwd: '/w/ordinary', updatedAt: 2 }),
+        ]),
+      })
+      await vi.waitFor(() => expect(b.sessions.create).toHaveBeenCalledWith({ workspaceId: wid('ordinary'), sessionId: sid('blank') }))
+      expect(b.sessions.retain).not.toHaveBeenCalledWith(chart, expect.anything())
+    })
+
     it('opens a blank of the most recent Workspace instead of the saved Session', async () => {
       const saved = sid('saved')
       const selection = persistSelection({ sessionId: saved })

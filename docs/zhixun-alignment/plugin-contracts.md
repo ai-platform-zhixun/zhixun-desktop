@@ -1,5 +1,7 @@
 # Plugin packaging and interfaces
 
+2026-12-28 · A01 A02 A04 A05 P01 · [Desktop Home and plugin navigation](desktop-home.md). Shared plugins 3bacd9b update the desktop probes first. The host shows registered Skills, Document, HR and Visual main panels and removes disposed entries. Existing archives, permissions and cleanup contracts are unchanged. Older packages retain drawer probes.
+
 English | [中文](plugin-contracts.zh.md)
 
 **F297 · K183 · H077 · H085**  Desktop P05 is retired. Exclude dsh-mnemon from preloads, development selections, bundled dependencies and the local market. Remove Cordis root and prompt ordering adapters, memory sources and the three-tier strategy. Keep strict host validation and historical data.

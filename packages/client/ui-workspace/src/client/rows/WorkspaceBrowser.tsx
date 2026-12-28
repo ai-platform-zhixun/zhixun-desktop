@@ -33,7 +33,7 @@ import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-
 import { workspaceDisplayTitle } from '@deepseek-ai/dsh-api-workspace-controller/default-workspace'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { historyRows, type WorkbenchHit } from '../workbench-history.ts'
+import { historyRows, visualSession, type WorkbenchHit } from '../workbench-history.ts'
 import type { DirectoryFlowOwnerProps, WorkspaceBrowserProps } from '../contract/slots.ts'
 import type { ArchivedFilter, GroupNode, SessionNode, SessionOrderBy, SessionRowState } from '../tree.ts'
 import {
@@ -147,7 +147,7 @@ function ViewOptionsMenu({ groupBy, orderBy, archivedFilter, onGroupPick, onOrde
   groupBy: SessionGroupBy
   orderBy: SessionOrderBy
   archivedFilter: ArchivedFilter
-  onGroupPick: (mode: SessionGroupBy) => void
+  onGroupPick?: (mode: SessionGroupBy) => void
   onOrderPick: (mode: SessionOrderBy) => void
   onArchivedFilterPick: (filter: ArchivedFilter) => void
   t: WorkspaceBrowserProps['t']
@@ -155,7 +155,7 @@ function ViewOptionsMenu({ groupBy, orderBy, archivedFilter, onGroupPick, onOrde
   const [open, setOpen] = useState(false)
   const closeOptions = useCallback((): void => { setOpen(false) }, [])
   const selectOption = useCallback((id: string): void => {
-    if (id === 'workspace' || id === 'workspace-tree' || id === 'flat') onGroupPick(id)
+    if (id === 'workspace' || id === 'workspace-tree' || id === 'flat') onGroupPick?.(id)
     else if (id === 'manual' || id === 'updated') onOrderPick(id)
     else if (id === 'hide-archived') onArchivedFilterPick('default')
     else if (id === 'show-archived') onArchivedFilterPick('show')
@@ -167,11 +167,13 @@ function ViewOptionsMenu({ groupBy, orderBy, archivedFilter, onGroupPick, onOrde
       open={open}
       onClose={closeOptions}
       items={[
-        { type: 'label' as const, id: 'group-by', text: t('groupBy.label') },
-        { id: 'workspace', label: t('groupBy.workspace'), icon: <IconFolderCloseRegular /> },
-        { id: 'workspace-tree', label: t('groupBy.workspaceTree'), icon: <IconWorkspaceTreeOutlineRegular /> },
-        { id: 'flat', label: t('groupBy.flat'), icon: <IconFlatListOutlineRegular /> },
-        { type: 'separator' as const, id: 'order-by-separator' },
+        ...onGroupPick === undefined ? [] : [
+          { type: 'label' as const, id: 'group-by', text: t('groupBy.label') },
+          { id: 'workspace', label: t('groupBy.workspace'), icon: <IconFolderCloseRegular /> },
+          { id: 'workspace-tree', label: t('groupBy.workspaceTree'), icon: <IconWorkspaceTreeOutlineRegular /> },
+          { id: 'flat', label: t('groupBy.flat'), icon: <IconFlatListOutlineRegular /> },
+          { type: 'separator' as const, id: 'order-by-separator' },
+        ],
         { type: 'label' as const, id: 'order-by', text: t('orderBy.label') },
         { id: 'manual', label: t('orderBy.manual'), icon: <IconChevronsUpDownOutlineRegular /> },
         { id: 'updated', label: t('orderBy.updated'), icon: <IconClockOutlineRegular /> },
@@ -1027,7 +1029,8 @@ export function WorkspaceBrowser({
   // Live occupancy of this surface's directory-flow hole (the same source the
   // flow reads): a composition without a picking affordance can add nothing.
   const directoryFlowAvailable = useDirectoryFlow(occupied => occupied)
-  const groupBy = useStore(s => s.groupBy)
+  const desktopPilot = typeof document !== 'undefined' && document.querySelector('meta[name="dsh-desktop-pilot-version"]') !== null
+  const groupBy = useStore(s => desktopPilot ? 'flat' : s.groupBy)
   const orderBy = useStore(s => s.orderBy)
   // Persisted view blobs written before the archived filter existed rehydrate
   // without the field; they read as the default hide-archived view.
@@ -1087,7 +1090,12 @@ export function WorkspaceBrowser({
     [UNGROUPED_KEY, orderedUngroupedSessionIds] as const,
     [FLAT_SESSION_ORDER_KEY, orderedFlatSessionIds] as const,
   ]), [orderedFlatSessionIds, orderedUngroupedSessionIds, orderedWorkspaces])
-  const browsing = useMemo(() => historyRows(list, orderedWorkspaces, history?.sessionIds), [list, orderedWorkspaces, history])
+  const browsing = useMemo(() => {
+    if (!desktopPilot) return historyRows(list, orderedWorkspaces, history?.sessionIds)
+    const hidden = new Set(history?.sessionIds)
+    for (const id of list.ids) if (visualSession(id)) hidden.add(id)
+    return historyRows(list, orderedWorkspaces, hidden)
+  }, [desktopPilot, list, orderedWorkspaces, history])
   useEffect(() => {
     if (workspacePhase !== 'ready') return
     actions.retainAccountKeys([
@@ -1384,7 +1392,7 @@ export function WorkspaceBrowser({
               groupBy={groupBy}
               orderBy={orderBy}
               archivedFilter={archivedFilter}
-              onGroupPick={actions.setGroupBy}
+              {...desktopPilot ? {} : { onGroupPick: actions.setGroupBy }}
               onOrderPick={pickOrder}
               onArchivedFilterPick={actions.setArchivedFilter}
               t={t}
@@ -1393,7 +1401,7 @@ export function WorkspaceBrowser({
           {/* Adding is the button's one action, so a composition with no
               picking affordance has nothing to offer here: the region hides the
               button rather than leaving a dead one in the header. */}
-          {directoryFlowAvailable && (
+          {!desktopPilot && directoryFlowAvailable && (
             <Tooltip label={t('workspace.add')} shortcutKeys={addShortcut?.keys} side="bottom" delayMs={500} portal>
               <button
                 ref={wsPlusRef}

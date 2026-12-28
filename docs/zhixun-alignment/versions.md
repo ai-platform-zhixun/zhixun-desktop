@@ -1,5 +1,7 @@
 # Versions, coverage and open discrepancies
 
+2026-12-28 · A01 A02 A04 A05 P01 · [Desktop Home and plugin navigation](desktop-home.md). The desktop shell changes on DSH 0.3.0-rc.2. Shared plugins 3bacd9b adapt test scripts only. The same archives work. Employee installations are unaffected.
+
 P15 · F305 · HR Profile 1.0.40 and 1.0.40-portraits.5, plugin 92859db, retain the fourteen Feichuang departments from 1.0.39. The desktop development baseline remains 0.3.0-rc.2. See [packaging](portrait-pack.md) and [verification](verification.md). Windows development preview only.
 
 P15 · K199 F305 · [Native portrait chat](portrait-chat.md) · 1.0.2-portraits.5 · a95926b · Removed the local demo label in the composer and calculation details. Responses remain local with no model switch.

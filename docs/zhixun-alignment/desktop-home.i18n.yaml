@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for desktop-home.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/desktop-home.md
+/zhixun-desktop-home-and-plugin-navigation:
+  en: f66a5b38c9789fb6
+  zh: 58cf08d4bdfafff2
+/zhixun-desktop-home-and-plugin-navigation/requirements-review:
+  en: 94a1de30a7bf1699
+  zh: f75302cc935e51f4
+/zhixun-desktop-home-and-plugin-navigation/design-review:
+  en: a2c207af36466603
+  zh: d2f37bd638291311
+/zhixun-desktop-home-and-plugin-navigation/implementation-plan:
+  en: cf0fb1725053fe1e
+  zh: 49028d16d199536b

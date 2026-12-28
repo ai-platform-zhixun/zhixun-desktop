@@ -15,6 +15,7 @@ import { createPanelPins } from './panel-pins.ts'
 import { HeaderLeadingControls } from './HeaderLeadingControls.tsx'
 import { SidebarRoot } from './SidebarRoot.tsx'
 import { PanelIcon, PanelTrailing } from './PanelIcon.tsx'
+import { desktopPanels, DesktopPanelIcon } from './desktop-panels.tsx'
 import { en, ja, es, fr, de, ru, pt, zh, type SidebarKey } from './locales.ts'
 
 export type {
@@ -54,12 +55,16 @@ export function apply(ctx: ClientContext): void {
   const workspaceNavigation = ctx.get('uiWorkspace') as unknown as WorkspaceNavigation
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-sidebar: dictionaries')
   const panels = createSnapshotStore<readonly SidebarPanelMetadata[]>([])
-  const syncPanels = (): void => {
-    const next = ctx.slots.entriesOfSlot('sidebar.panellist').map(({ options }) => {
+  const pilot = typeof document !== 'undefined' && document.querySelector('meta[name="dsh-desktop-pilot-version"]') !== null
+  const readPanels = pilot
+    ? () => desktopPanels(ctx.slots.entries('main').map(entry => entry.options.key), ctx.locale.bind(NS))
+    : () => ctx.slots.entriesOfSlot('sidebar.panellist').map(({ options }) => {
       // The list registration requires an id; StoredEntry erases the slot kind.
       const id = options.id as MainPanelId
       return { id, order: options.order ?? 0, label: resolveSlotLabel(options.label) ?? id }
     }).sort((a, b) => a.order - b.order)
+  const syncPanels = (): void => {
+    const next = readPanels()
     const previous = panels.getSnapshot()
     if (previous.length === next.length && previous.every((panel, index) => {
       const candidate = next[index] as SidebarPanelMetadata
@@ -67,11 +72,11 @@ export function apply(ctx: ClientContext): void {
     })) return
     panels.set(next)
   }
-  ctx.effect(() => ctx.slots.subscribe('sidebar.panellist', syncPanels), 'ui-sidebar: panel entries')
+  ctx.effect(() => ctx.slots.subscribe(pilot ? 'main' : 'sidebar.panellist', syncPanels), 'ui-sidebar: panel entries')
   ctx.effect(() => ctx.locale.subscribe(syncPanels), 'ui-sidebar: panel labels')
   const panelPins = createPanelPins()
   const entryActions = {
-    getSnapshot: () => ctx.slots.entriesOfSlot('sidebar.panellist.actions').length > 0,
+    getSnapshot: () => !pilot && ctx.slots.entriesOfSlot('sidebar.panellist.actions').length > 0,
     subscribe: (listener: () => void) => ctx.slots.subscribe('sidebar.panellist.actions', listener),
   }
 
@@ -89,7 +94,7 @@ export function apply(ctx: ClientContext): void {
     yield ctx.slots.registerFactory({
       name: 'sidebar.panel.icon', scope: 'root', inline: true,
       children: { 'sidebar.panellist': { kind: 'list', scope: 'root' } },
-    }, PanelIcon)
+    }, pilot ? DesktopPanelIcon : PanelIcon)
     yield ctx.slots.registerFactory({
       name: 'sidebar.panel.trailing', scope: 'root', inline: true,
       children: { 'sidebar.panellist.trailing': { kind: 'list', scope: 'root', inline: true } },
@@ -104,7 +109,7 @@ export function apply(ctx: ClientContext): void {
         'sidebar.panellist.actions': { kind: 'list', scope: 'root' },
         'sidebar.workspaces': { kind: 'single', scope: 'root', inject: SIDEBAR_SECTION_INJECT },
         'sidebar.settings': { kind: 'single', scope: 'root' },
-        'sidebar.footer.action': { kind: 'list', scope: 'root' },
+        ...pilot ? {} : { 'sidebar.footer.action': { kind: 'list', scope: 'root' } as const },
         'sidebar.session.action': { kind: 'hoc', scope: 'root' },
       },
       inject: injectProps,

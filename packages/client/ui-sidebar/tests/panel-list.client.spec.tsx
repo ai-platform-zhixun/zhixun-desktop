@@ -337,7 +337,7 @@ describe('sidebar global panels', () => {
 describe('sidebar launcher pins', () => {
   const PINS_KEY = 'dsh.slot.manual-order.sidebar.panellist.v1'
 
-  it('keeps skills and schedules in the desktop pilot and opens other panels from More', async () => {
+  it('projects only installed desktop main panels, even without a drawer, launcher or More provider', async () => {
     const marker = document.createElement('meta')
     marker.name = 'dsh-desktop-pilot-version'
     document.head.append(marker)
@@ -345,18 +345,31 @@ describe('sidebar launcher pins', () => {
       const { runtime, locale, layout, view } = await bench()
       await mountPanels(runtime, locale)
       await mountPanel(runtime, { id: SCHEDULES, heading: 'Automation content', label: 'Automation', order: 0 })
-      await mountPanel(runtime, { id: 'skills-manager' as MainPanelId, heading: 'Skills content', label: 'Skills', order: 30 })
-      await mountProbeActions(runtime)
+      await mountPanel(runtime, { id: 'dsh-market-pro' as MainPanelId, heading: 'Market', label: 'Plugins & skills', order: 2 })
+      const visual = await mountPanel(runtime, { id: 'zx-visual-workbench' as MainPanelId, heading: 'Charts', label: 'Charts', order: 42 })
+      await mountPanel(runtime, { id: 'zx-hr-profile' as MainPanelId, heading: 'HR', label: 'HR profiles', order: 46 })
+      await runtime.mount({
+        inject: ['slots'],
+        apply(ctx: Context) {
+          for (const key of ['zx-office', 'skills-manager']) {
+            ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key }, () => <section>{key}</section>))
+          }
+        },
+      })
       const navigation = within(await view.findByRole('navigation', { name: 'Global panels' }))
-      expect(navigation.getAllByRole('button').map(row => row.getAttribute('aria-label'))).toEqual(['Skills', 'Automation', 'More'])
-      fireEvent.click(navigation.getByRole('button', { name: 'More' }))
-      const menu = within(view.getByRole('menu'))
-      expect(menu.getByRole('menuitem', { name: 'Pin Alpha panel' })).toBeTruthy()
-      expect(menu.getByRole('menuitem', { name: 'Unpin Skills' })).toBeTruthy()
-      fireEvent.click(menu.getByRole('menuitem', { name: 'Open Alpha panel' }))
-      expect(layout.selectPanel).toHaveBeenLastCalledWith(ALPHA)
-      expect(navigation.queryByRole('button', { name: 'Alpha panel' })).toBeNull()
-      expect(menu.getByRole('menuitem', { name: 'Open Alpha panel' }).getAttribute('aria-current')).toBe('page')
+      const buttons = () => navigation.getAllByRole('button').map(row => row.getAttribute('aria-label'))
+      await waitFor(() => expect(buttons()).toEqual(['Skills', 'Document workbench', 'HR workbench', 'Visual workbench']))
+      await mountProbeActions(runtime)
+      for (const [index, id] of ['skills-manager', 'zx-office', 'zx-hr-profile', 'zx-visual-workbench'].entries()) {
+        const button = navigation.getAllByRole('button')[index]!
+        expect(button.querySelector('svg')).toBeTruthy()
+        fireEvent.click(button)
+        expect(layout.selectPanel).toHaveBeenLastCalledWith(id)
+      }
+      await visual.dispose()
+      await waitFor(() => expect(buttons()).toEqual(['Skills', 'Document workbench', 'HR workbench']))
+      act(() => { locale.setLocale('zh') })
+      await waitFor(() => expect(buttons()).toEqual(['技能', '文档工作台', '人力工作台']))
     } finally {
       marker.remove()
     }

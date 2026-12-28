@@ -36,11 +36,11 @@ A01、P07、D03 已复验桌面成品标识、标题与运行时依赖。P03 八
 
 | 编号及功能 | 已查到的行为或修改 | 复验时要观察什么 |
 | --- | --- | --- |
-| [A01 启动与智询品牌](../../apps/desktop/src/client/WelcomePage.tsx) | Windows 欢迎窗读取员工验证状态，图标、深浅标识、卸载插图与主界面品牌分别装配 | 首次启动、错误凭据和重新验证后检查窗口状态，失败留在可重试入口 |
-| [A02 外壳和入口](../../packages/client/ui-layout/src/client/AppFrame.tsx) | 桌面会话正文和输入默认 13 像素，保留显式偏好及代码、终端独立字号。收紧侧栏、菜单、工作区和通用控件。调整布局服务、入口菜单、字体与快捷键展示，设置行共用偏好控件 | 检查主题缺省值、显式设置、快捷增减和宽窄窗显示。切换深浅色及字号、缩窄后再放宽，验证设置仍可操作且原状态保留 |
+| [A01 启动与智询品牌](../../apps/desktop/src/client/WelcomePage.tsx) | Windows 欢迎窗读取员工验证状态，图标、深浅标识、卸载插图与主界面品牌分别装配。主聊天欢迎区保留智询头像和“让我们一起拥抱智能时代”。常用窗口显示 44 像素头像和 26 像素标题，窄窗自适应 | 首次启动、错误凭据和重新验证后检查窗口状态，失败留在可重试入口。首页检查深浅主题、窄窗和减少动态效果 |
+| [A02 外壳和入口](../../packages/client/ui-layout/src/client/AppFrame.tsx) | F154–F157 仅显示已注册的技能、文档、人力、数图，插件市场与自动化不进首页。桌面正文和输入默认 13 像素，保留显式偏好及代码、终端独立字号 | 复验乱序安装、停用、重载、旧固定偏好和缺少菜单提供方。宽窄窗口与深浅主题均无重复入口，字号偏好不变 |
 | [A03 消息、分支与轮尾](../../packages/client/ui-chat/src/client/apply.ts) | 聊天入口按消息位置创建子会话，调整运行状态、轮尾动作、链接与对话显示设置 | 带附件从中间回答分支，关闭重开后检查父子历史和草稿，失败后可重试 |
-| [A04 首问和办公场景](../../packages/client/ui-conversation/src/client/input/office-scenes.ts) | 输入框和首页接入创作文档、研读资料、分析数据、制作 PPT、整理会议。场景选择关联技能，附件正文不应触发场景 | 逐一选择场景并取消，检查草稿和回车行为。引用相同字样不应自动选技能 |
-| [A05 工作区和历史入口](../../packages/client/ui-workspace/src/client/workbench-history.ts) | 工作区服务登记工作台历史提供方，主聊列表过滤工作台会话，搜索命中可用独立文件标识；默认目录兼容旧命名 | 按文件名和内容查找，核对回访归属。原件不存在时不打开另一文件，卸载后释放历史提供方 |
+| [A04 首问和办公场景](desktop-home.zh.md) | 智询首页保留品牌欢迎区和主对话框，去除常驻工作区选择、五个办公场景及示例。保留输入、附件和模型控件，缺少工作区时可从输入框选择。F173–F179 保留历史场景兼容 | 首次打开和新会话直接输入，上传不覆盖草稿，不添加场景文本。无可用工作区时点击输入框可恢复选择 |
+| [A05 工作区和历史入口](../../packages/client/ui-workspace/src/client/workbench-history.ts) | 智询左栏固定为普通会话平铺，隐藏工作区分组和添加按钮。按文档历史提供方及数图专属标识过滤，保留文件搜索回访。自动选取普通工作区，兼容旧默认目录 | 检查欢迎页和上次会话，工作台最新时仍回到普通聊天。用同名普通聊天、归档、排序及文档搜索验证数据和原始偏好保留 |
 | [A06 会话持久化与删除](../../packages/api/session-controller/src/session-deletion.ts) | 改动涉及会话目录、控制命令、标题、JSONL 持久化、投影缓存和 SQLite 查询。各存储格式的实际差异仍需逐行核对 | 用隔离副本续聊、重启、删除并重新搜索，核对会话与工作文件分离；损坏时保留原数据 |
 | [A07 侧栏大表预览](../../packages/client/ui-sidebar-documentpreview/src/client/excel/large-xlsx.ts) | 右栏增加大表解析、Worker 与分块渲染，分页常量为每块 100 行、40 列 | 跨块滚动、换表后返回和中途关闭，核对列号、公式显示及旧任务不覆盖新表 |
 | [A08 文件卡和右栏](../../packages/client/ui-sidebar-documentpreview/src/client/PanelDocumentPreview.tsx) | 文件动作连接右栏面板，适配图片、文本、PDF 延迟加载、Office 字体提示与面板插槽 | 连续打开两份文件、缩放、切换和重开，损坏文件允许关闭，原件摘要不变 |
@@ -78,12 +78,12 @@ A01、P07、D03 已复验桌面成品标识、标题与运行时依赖。P03 八
 
 | 编号及功能 | 已查到的行为或修改 | 复验时要观察什么 |
 | --- | --- | --- |
-| [P01 工作台抽屉](../../plugin-project/dsh-worktable/01_content/src/client/published.tsx) | 抽屉按发布面板装配，个人工作台提供交付示例。显示、置顶与排序取决于当前注册和版本 | 只启用一个工作台检查开关、重启和排序。移除快捷入口不能删除作品 |
+| [P01 工作台抽屉](desktop-home.zh.md) | RC2 智询首页停用旧抽屉、个人示例、排序和置顶入口。侧栏按 main 注册直达三个独立插件，保留各自标识和数据。其他工作台本期不展示 | 分别不装抽屉打开文档、人力、数图，再验综合预览。每项只出现一次，进入收起左栏，返回恢复，停用移除入口 |
 | [P02 智询侧栏](../../plugin-project/dsh-better-sidebar-original/cordis.patch.yml) | 预装的 zhixun_sidebar 有独立侧栏服务和编辑、预览资源。原版插件目录中的功能说明不能证明企业包全部开放 | 按实际预装包检查入口、只读文件、离开与重开，禁用扩展不能影响原件 |
 | [P03 智询上下文](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/plugin-project/dsh-context/README.md) | 源码目录 dsh-context，包名 zx-context，保留旧配置身份及 /context 入口。预装清单未列此包 | 独立安装后检查使用量和旧偏好，停用后主对话仍可用 |
-| [P04 个人与通用技能](../../plugin-project/dsh-skills-manager-original/README.zhixun.md) | 技能管理接入宿主设置，保留技能分类、导入与调用策略；基础办公有独立批准清单 | 检查个人导入、停用和手动调用，切换账号后无越权资源，记录实际清单版本 |
+| [P04 个人与通用技能](../../plugin-project/dsh-skills-manager-original/README.zhixun.md) | 侧栏技能直达 skills-manager，保留个人和通用技能分类、导入、调用策略与基础办公批准清单 | 核对单一技能入口、缺席时隐藏、导入、停用和手动调用。切换账号不得越权 |
 | [P05 记忆管理 Lite](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/plugin-project/zx-mnemon/README.md) | RC2 退役记忆管理 Lite，主包和三个配套包均不再安装。保留历史会话和已有本地数据，不再加载记忆提供方 | 检查标准、集成和冻结清单及成品，旧清单须拒绝，侧栏和更多菜单无记忆入口。验证历史会话续聊与新消息无记忆注入 |
-| [P06 员工企业市场](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/plugin-project/zx-market/README.md) | dsh-market-pro 提供界面，zx-market 是同一预装制品的 Host 适配。签名、目录与停用由宿主和服务协同 | 换部门、签名无效、指定版本下线和回执失败时逐项核对，恢复不复活已撤权版本 |
+| [P06 员工企业市场](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/plugin-project/zx-market/README.md) | dsh-market-pro 的插件与技能合并页退出首页。企业目录、签名、停用及 zx-market 宿主适配保持原有权限 | 首页及面板更多菜单均不展示企业市场。换部门、签名失效、下线和回执失败时单验授权 |
 | [P07 文档工作台与文件回访](../../plugin-project/zx-office/docs/architecture/CONVERSATIONS.md) | 文字、表格和演示各编辑一个目标文件，材料只读。文件身份关联专属会话，选模型不改宿主默认，另含思维导图卡片与文件处理 | 从主聊打开成果、关闭、全局搜索、重开及另存；占用、只读、原件缺失时保持工作副本和归属。0.30.19 打开本地文件时核实系统框层级、解除置顶、取消和一次性授权。0.30.20 只读请求不展示写工具，执行前复核本轮权限、取消及实时工具。按读、写、定位、批注和保存结果反馈 |
 | [P08 Word 写作与修订](../../plugin-project/zx-office/docs/verification/WORD-PILOT.md) | 提供选区辅助、模板写作、来源与校对、修订处理、保存。已提交的办公版本涉及段落标记与中文校对修复 | 混合人工与模型修订，分别接受和拒绝，保存后用 Word 核对；区分无错与响应不完整。0.30.19 明确字体指令只改冻结字符范围，重开核对字体和选区外样式。0.30.20 查询修订、脚注和批注时开放对应原生读取。选区总结只读，排版保留文字，批注限制到锚点 |
 | [P09 Excel 数据核对](../../plugin-project/zx-office/docs/verification/EXCEL-EVALUATION.md) | 编辑器维护表格状态、来源、修改和保存。区分未保存数据、部分回写与成功保存，右栏预览单独处理 | 修改尚未保存的单元格再分析，抽查公式与原地址，部分失败不得报告整本成功。0.30.20 只读核对不允许写单元格。明确定位可选中区域，保留原有表格范围校验 |

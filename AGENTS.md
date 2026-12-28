@@ -290,13 +290,13 @@ Docs accompany every code change: update affected README and JSDoc contracts tog
 
 全部工作台插件强制零互联网依赖。预装、选装、独立交付及更新都必须随离线介质备齐专用资源、兼容宿主和锁定的配套依赖。禁止公网和运行时下载。仅允许本机必要通信及企业内网身份验证与模型服务。业务本体工作台另可访问本台获准的内网服务。清洁环境断公网验收覆盖主进程、渲染页和子进程。工作台插件内 MCP 保持关闭。主会话经批准的 MCP 连接由智询宿主管理。
 
-遵循[工作台接入与生命周期规范](docs/zhixun-workbench-lifecycle.md)。抽屉目录按已注册的 main 插槽显示独立工作台，停用时移除入口，保留员工数据。文档工作台运行时随独立包交付，禁止依赖开发机绝对路径。验证归档时在 plugin-project/zx-office 运行 `npm.cmd run pack:offline` 和 `node scripts/portable-test.mjs --packaged`，在仓库根目录运行 `node scripts/verify-workbench-lifecycle.mjs` 和 `node --test plugin-project/dsh-worktable/04_test/published-lifecycle.test.mjs`。
+遵循[工作台接入与生命周期规范](docs/zhixun-workbench-lifecycle.md)。[智询 RC2 首页](docs/zhixun-alignment/desktop-home.zh.md)按 main 注册依次显示技能、文档工作台、人力工作台、数图工作台。进入工作台收起侧栏，返回恢复。停用移除入口并保留员工数据。旧抽屉仅用于历史包复验。文档工作台运行时随独立包交付，禁止依赖开发机绝对路径。验证归档时在 plugin-project/zx-office 运行 `npm.cmd run pack:offline` 和 `node scripts/portable-test.mjs --packaged`，在仓库根目录运行 `node scripts/verify-workbench-lifecycle.mjs` 和 `node --test plugin-project/dsh-worktable/04_test/published-lifecycle.test.mjs`。
 
 ## 智询本机整合预览
 
-文档工作台的 Word、Excel、PPT 会话默认不出现在主聊历史。全局「搜索会话」可按文件名、会话标题和消息关键词检索，点结果直接回到所属编辑器并恢复原文件和对应会话。主聊中产生文件的原始会话保留原归属。失效、归档或未保存状态不得静默打开另一条会话或覆盖文件。侧栏改动在客户端根目录运行 `pnpm.cmd exec vitest run packages/client/ui-workspace/tests`，编辑器与安装包验收见 [文档工作台规则](plugin-project/zx-office/AGENTS.md)。
+智询左栏平铺普通聊天，不显示工作区分组或添加按钮。文档工作台的 Word、Excel、PPT 会话及数图专用会话不出现在主聊历史，不删除数据。全局「搜索会话」可按文件名、会话标题和消息关键词检索，点结果直接回到所属编辑器并恢复原文件和对应会话。主聊中产生文件的原始会话保留原归属。失效、归档或未保存状态不得静默打开另一条会话或覆盖文件。侧栏改动在客户端根目录运行 `pnpm.cmd exec vitest run packages/client/ui-workspace/tests`，编辑器与安装包验收见 [文档工作台规则](plugin-project/zx-office/AGENTS.md)。
 
-使用当前主线源码及本地插件构建客户端。办公场景位于智询主页面。验收覆盖创作文档、研读资料、分析数据、制作 PPT 和整理会议的点选、示例和取消操作，以及上传材料入口。文档工作台只注册一个 zx-office 主面板，办公首页、文字、表格和演示共用该面板。抽屉只显示文档工作台，支持置顶和排序。模板与示例留在对应欢迎页，示例预填到助手后由用户确认发送。聊天正文或选段转入前允许核对，文件成果保留原件。Word 新会话绑定每个员工配置下固定的文档工作区。旧会话与成果保持原归属。仅在编辑器会话区按当前文件回看、切换和接续，不展示工作区选择，不跳回主聊。从成果卡续接来源，本地重开优先恢复最后查看的会话，失效时回退最近可用的一条。标题栏保留原生新对话图标，时钟图标弹出本文历史。首次发送再创建。登录页沿用原生深浅色主题，保留预览跳过 Key。旧版 Word 记录只读保留，Excel、PPT 暂不切换。MCP 保持关闭。
+使用当前主线源码及本地插件构建客户端。主聊天保留智询头像、欢迎语和输入框，移除常驻工作区行和五个办公场景按钮。验收覆盖上传、手写草稿、缺失工作区时的恢复、深浅主题及减少动态效果。文档工作台只注册一个 zx-office 主面板，办公首页、文字、表格和演示共用该面板。侧栏直接打开文档工作台。模板与示例留在对应欢迎页，示例预填到助手后由用户确认发送。聊天正文或选段转入前允许核对，文件成果保留原件。Word 新会话绑定每个员工配置下固定的文档工作区。旧会话与成果保持原归属。仅在编辑器会话区按当前文件回看、切换和接续，不展示工作区选择，不跳回主聊。从成果卡续接来源，本地重开优先恢复最后查看的会话，失效时回退最近可用的一条。标题栏保留原生新对话图标，时钟图标弹出本文历史。首次发送再创建。登录页沿用原生深浅色主题，保留预览跳过 Key。旧版 Word 记录只读保留，Excel、PPT 暂不切换。MCP 保持关闭。
 
 文档工作台的 Token 用量只由网关记录。办公模型桥丢弃用量事件，三个编辑器不累计或保存用量，保留上下文预算与输出长度限制。Word 写作不锁整页，写入前验证目标，生成中按草稿范围判断冲突，冲突时保留人工修改。桌面验收分别覆盖自然写完、主动修改草稿、最近文件和本地打开时的未保存草稿恢复。恢复确认必须在工作台内可见，取消不得清除副本。测试命令见 `plugin-project/zx-office/AGENTS.md`。
 
