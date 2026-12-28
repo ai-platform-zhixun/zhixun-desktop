@@ -1,5 +1,11 @@
 # 人力画像工作台 · 智询洞察独立页
 
+P15 · K197 K199 K200 H089 H091 · 144b5d1 · 插件预览按直属单位、部门、岗位逐层展示人员队伍、运行情况、重点工作和综合洞察。队伍固定两行，按可用编制看空岗和缺超、按职级或年龄看配置。月度流动单列。专业四维保留入口，暂不呈现旧内容。 绿点仍显示具体情况。黄点指出无人到岗、缺超、职级分布或年龄提醒，点任一行定位对应证据。不能由岗位人数推断复核职责。
+
+src/OrgDashboard.tsx TeamRow、src/org-reading.ts diagnose 和 staffingSignal、src/focus-reading.ts organizationReply。 保持独立运行，仅消费已获授权的当前汇总，不新增跨工作台依赖、权限或生命周期。
+
+离线快照与内存样本。280 项通过，2 项库测试跳过。单独 Electron 和 Chrome 验证两行跳转，5 个场景各 10 种宽度。未切换 F305 默认预览，未验实时库、Web 或 Linux。 `node --test tests/insight-level.test.mjs tests/organization-navigation.test.mjs tests/focus-reading.test.mjs` · `scripts/profile-focus-check.mjs`
+
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.53 · [Windows RC2](portrait-pack.zh.md)
 
 P15 · 1.0.53 · 57249d6 · F305 K197 K199 K200 H089 H091。Windows RC2 默认开发预览先看组织结构与人员配置。左选飞创公司仅切换右侧部门。智能产品部按年比较核编、在岗和规划，核查岗位职责、队伍构成与接续。组织其他维度暂隐。大图标智询打开当前画像对话，加载显示智能生成中。

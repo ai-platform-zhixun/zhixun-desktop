@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · K197 K199 K200 H089 H091 · 144b5d1 · [Workforce preview](portrait-insight.md) · Offline snapshot and in-memory scenarios. 280 passed, two database checks skipped. Standalone Electron and Chrome verified both links, with five cases at ten widths in Chrome. F305 unchanged. No live database, Web or Linux acceptance. `node --test tests/insight-level.test.mjs tests/organization-navigation.test.mjs tests/focus-reading.test.mjs` · `scripts/profile-focus-check.mjs`
+
 P15 · F305 K197 K199 K200 H089 H091 · [Organization structure and staffing](portrait-insight.md) · 1.0.53 · 57249d6
 
 Run npm.cmd test with HR_VERIFY_V2=1 and the synthetic snapshot. Use HR_LAYOUT=portrait-v2 for standalone Electron and package-windows-preview.spec.ts for packaging. Check menu choices 0 and 1 without clearing data. The legacy catalog already differs in preview digest and identifiers.

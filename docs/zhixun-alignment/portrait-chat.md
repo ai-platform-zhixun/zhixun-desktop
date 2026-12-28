@@ -1,5 +1,7 @@
 # P15 · Scoped portrait conversation
 
+P15 · K197 K199 K200 H089 H091 · 144b5d1 · [Workforce preview](portrait-insight.md) · Green rows state the observed distribution. Yellow rows identify an unstaffed role, shortages, surpluses or a grade or age issue. Each row opens its own evidence. Headcount cannot establish review assignments. Standalone use with authorized aggregates only. No new workbench, permission or lifecycle dependency.
+
 P15 · F305 K197 K199 K200 H089 H091 · [Organization structure and staffing](portrait-insight.md) · 1.0.53 · 57249d6
 
 src/ProfileDialogue.tsx reuses the existing profile conversation. The first action opens chat on the left with suggestions, free text, stop, new thread, collapse and resume. A new profile clears answers. The demo answers locally from loaded information. Models, permissions and dependencies are unchanged.

@@ -1,5 +1,11 @@
 # People Insights · Standalone insights
 
+P15 · K197 K199 K200 H089 H091 · 144b5d1 · The plugin preview compares units, departments and then roles. Workforce, operations and work precede the synthesis. Two workforce rows separate unstaffed posts and quota gaps from grade or age distribution. Monthly flows stay distinct. All four dimension entries remain with the previous content paused. Green rows state the observed distribution. Yellow rows identify an unstaffed role, shortages, surpluses or a grade or age issue. Each row opens its own evidence. Headcount cannot establish review assignments.
+
+src/OrgDashboard.tsx TeamRow, src/org-reading.ts diagnose and staffingSignal, src/focus-reading.ts organizationReply. Standalone use with authorized aggregates only. No new workbench, permission or lifecycle dependency.
+
+Offline snapshot and in-memory scenarios. 280 passed, two database checks skipped. Standalone Electron and Chrome verified both links, with five cases at ten widths in Chrome. F305 unchanged. No live database, Web or Linux acceptance. `node --test tests/insight-level.test.mjs tests/organization-navigation.test.mjs tests/focus-reading.test.mjs` · `scripts/profile-focus-check.mjs`
+
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.53 · [Windows RC2](portrait-pack.md)
 
 P15 · 1.0.53 · 57249d6 · F305 K197 K199 K200 H089 H091. Windows RC2 opens on organization structure and staffing. Selecting Feichuang in the left tree only changes the departments on the right. Compare approved posts, assignments and targets by year. Check responsibilities, composition and succession. Other organization dimensions are hidden. The first large icon opens profile chat. The shared generation screen covers loading.

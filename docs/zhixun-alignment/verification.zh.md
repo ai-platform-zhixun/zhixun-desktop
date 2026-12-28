@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+P15 · K197 K199 K200 H089 H091 · 144b5d1 · [人员队伍两行提示](portrait-insight.zh.md) · 离线快照与内存样本。280 项通过，2 项库测试跳过。单独 Electron 和 Chrome 验证两行跳转，5 个场景各 10 种宽度。未切换 F305 默认预览，未验实时库、Web 或 Linux。 `node --test tests/insight-level.test.mjs tests/organization-navigation.test.mjs tests/focus-reading.test.mjs` · `scripts/profile-focus-check.mjs`
+
 P15 · F305 K197 K199 K200 H089 H091 · [智能产品部的岗位设置与人员配置](portrait-insight.zh.md) · 1.0.53 · 57249d6
 
 运行 npm.cmd test 时设 HR_VERIFY_V2=1 并指向合成月报。HR_LAYOUT=portrait-v2 验证独立入口。package-windows-preview.spec.ts 核对预装。整机按菜单 0 和 1 复查，保留用户数据。旧检出台账的预览摘要和编号与 RC2 已有差异。
