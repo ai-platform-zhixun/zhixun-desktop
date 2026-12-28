@@ -1,5 +1,9 @@
 # People Insights · Standalone insights
 
+P15 · 1.0.48 · e669801 · K197 K199 K200 H089 H091. The standalone plugin shows responsibilities, reporting lines and independent testing handoffs. Staffing uses seats and active appointments. The roster searches declared skills. The capability view checks evidence for each person and skill. The annual plan from 1.0.46 and navigation from 1.0.47 remain available.
+
+1.0.48 standalone verification on Windows passed 268 tests, 72 organizations and 1,532 employees. Electron showed four stability testing claims in the second testing department and no independent evidence for that skill. Verified startup and read-only digest. No F305 pilot pin change. Linux browser and release checks remain open.
+
 P15 · 1.0.45 · 88e14b9 · K197 K198 F305 · [Windows preview](portrait-pack.md)
 
 Use the second design selected by the user. Architecture, a sunlit atrium and bookshelves open the group profile, employee roster and HR knowledge base. The full buttons accept clicks and keyboard activation. Keep titles and actions as text. Small windows place the title at the bottom and hide the secondary action. Dark fallback colors preserve legibility. Both themes use one local image with the existing style lifecycle. The architecture and figures are illustrative.
