@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+P15 · F305 K197 K199 K200 K201 · ab9cb74 / dc0983e · [HR can trace a role’s skills to department priorities.](portrait-insight.md)
+
 P15 · F305 K197 K199 K200 K201 H089 H091 · 4beb885 / 73de534 · [The executive brief weighs role mix, sustained load and headcount. Delivery milestones and rollout pilots no longer determine staffing recommendations.](portrait-insight.md)
 
 P15 · F305 K197 K199 K200 K201 · 1.0.71 · 5828f4e / b3a612c · [Department priorities connect long-term goals to near-term work, milestones and required skills.](portrait-insight.md)
