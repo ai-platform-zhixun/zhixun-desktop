@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+P15 · F305 K197 K199 K200 K201 · 1.0.78 · d08ac36 / e1b3c39 · scripts/check-structure.mjs 调用 scripts/check-department-charts.mjs 核对首页四图、图下智询标识与分析建议、切换技能、详情往返和汇报。Windows RC2 integrated-3tVv8T 验证两种启动选项、候选和默认菜单 1 的 8 项预装及 1.0.78。332 项插件测试通过，独立窗口深浅主题与名册回归通过。SHA256 68f01cf71a1cb70bfb43fabf47c0715c0115a2f895a97038c5fb82870d9d5137。Web 与 Linux 生产待验。
+
 P15 · F305 K197 K199 K200 K201 · 1.0.77 · 373242c / 1b3f9e3 · tests/peer-insights.test.mjs、scripts/check-peers.mjs 和 check-work.mjs 验证点击定位、缺报和并列、公司同期、验收条件及知识库隔离恢复。Windows RC2 integrated-yprwiM 验证两种启动选项、候选和默认菜单 1 的 8 项预装及 1.0.77。332 项插件测试通过，独立窗口深浅主题与名册回归通过。SHA256 107511c55d7e6b9d6fce23e9a74684e58494501db45bad61d50817691cbc69cc。Web 与 Linux 生产待验。
 
 P15 · F305 K197 K199 K200 K201 · 1.0.76 · 72c0e42 / e9ffc4b · tests/peer-insights.test.mjs 与 scripts/check-peers.mjs 核验集团五单位、飞创十七部门、本部二十一部门、跨级追问、智能产品部下钻和逐级返回。Windows RC2 integrated-jRWwNW 验证两种启动选项、候选和默认菜单 1 的 8 项预装及 1.0.76。328 项插件测试通过，独立窗口深浅主题与名册回归通过。SHA256 a3f432e50a11fddbbd39181d8daf79074491ececadfb0cb290416b2eb3883180。Web 与 Linux 生产待验。
