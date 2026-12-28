@@ -2,24 +2,24 @@
 # section, a hash of its English and Chinese blocks outside code blocks and generated regions.
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-pack.md
-/p15-windows-packaging-for-nine-hr-dimensions:
-  en: 462243fe9e4ba8d5
-  zh: 2660e87247ca0d37
-/p15-windows-packaging-for-nine-hr-dimensions/requirements:
+/p15-windows-packaging-for-people-insights:
+  en: 9a835efefcfcf76e
+  zh: cc0dca16a1a1ad04
+/p15-windows-packaging-for-people-insights/requirements:
   en: 1f4faec856f62a17
   zh: 5bc5dbbb1361b023
-/p15-windows-packaging-for-nine-hr-dimensions/design:
+/p15-windows-packaging-for-people-insights/design:
   en: f8ac635acdc74c5f
   zh: 18a1acf046580e34
-/p15-windows-packaging-for-nine-hr-dimensions/implementation-and-tests:
+/p15-windows-packaging-for-people-insights/implementation-and-tests:
   en: 98a12785a9c7e30a
   zh: e343a006188b4ef9
-/p15-windows-packaging-for-nine-hr-dimensions/build:
+/p15-windows-packaging-for-people-insights/build:
   en: ed843e47e6a1dfd8
   zh: 3fadc1d906285100
-/p15-windows-packaging-for-nine-hr-dimensions/scope:
+/p15-windows-packaging-for-people-insights/scope:
   en: f2f24f0107eaac8a
   zh: 3c4086d7a24fc36b
-/p15-windows-packaging-for-nine-hr-dimensions/windows-verification:
+/p15-windows-packaging-for-people-insights/windows-verification:
   en: 9e40f8c63718f494
   zh: df8d5e1d1cc44562

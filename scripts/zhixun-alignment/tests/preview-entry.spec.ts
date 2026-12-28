@@ -47,8 +47,20 @@ void test('F296 linked preview uses local delivery and respects explicit setting
     assert.deepEqual(run(['--menu'], {}), [
       'repo=' + server, 'key=' + key, 'data=' + data, 'python=' + python, 'args=--menu --installer "' + installer + '"',
     ])
+    const monthly = join(data, 'monthly')
+    mkdirSync(join(monthly, 'engine'), { recursive: true })
+    writeFileSync(join(monthly, 'engine', 'hr-data.duckdb'), '')
+    assert.ok(run(['--menu'], {}).includes('data=' + data), 'A partial monthly pair must not be selected')
+    writeFileSync(join(monthly, 'engine', 'hr-profile.duckdb'), '')
+    assert.deepEqual(run(['--menu'], {}), [
+      'repo=' + server, 'key=' + key, 'data=' + monthly, 'python=' + python, 'args=--menu --installer "' + installer + '"',
+    ])
+    assert.ok(run(['--menu'], { ZHIXUN_HR_DATA_DIR: data }).includes('data=' + data))
     const selectedData = join(root, 'selected HR data')
     const selectedPython = join(root, 'selected Python', 'python.exe')
+    const onlyPython = run(['--menu'], { ZHIXUN_HR_PYTHON: selectedPython })
+    assert.ok(onlyPython.includes('data=' + data))
+    assert.ok(onlyPython.includes('python=' + selectedPython))
     assert.deepEqual(run([], { ZX_CODE_WORKBENCH_REPO: 'selected', ZHIXUN_MARKET_URL: 'http://localhost',
       ZHIXUN_HR_DATA_DIR: selectedData, ZHIXUN_HR_PYTHON: selectedPython }), [
       'repo=selected', 'key=', 'data=' + selectedData, 'python=' + selectedPython, 'args=--menu --installer "' + installer + '"',

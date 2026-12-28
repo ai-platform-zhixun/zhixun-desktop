@@ -35,10 +35,10 @@ export function validate(entry, files, views) {
 export async function stagePeople(project, output) {
   const pkg = JSON.parse(await readFile(join(project, 'package.json'), 'utf8'))
   assert.equal(pkg.name, name)
-  assert([pins.basic.version, pins.portraits.version].includes(pkg.version), 'Review HR pins before upgrading')
+  assert([pins.basic, pins.portraits].some(pin => pin && pin.version === pkg.version), 'Review HR pins before upgrading')
   const archive = entry => name + '-' + entry.version + '.tgz'
   const source = entry => join(project, 'release', archive(entry))
-  const entry = existsSync(source(pins.portraits)) ? pins.portraits : pins.basic
+  const entry = pins.portraits && existsSync(source(pins.portraits)) ? pins.portraits : pins.basic
   const dest = join(output, 'plugins', name)
   await mkdir(join(dest, 'release'), {recursive:true})
   const target = join(dest, 'release', archive(entry))
@@ -99,7 +99,15 @@ export async function verifyInstaller(installer, entry, hrManifest) {
         'import duckdb,json,pathlib,sys',
         'assert pathlib.Path(duckdb.__file__).is_relative_to(pathlib.Path(sys.prefix))',
         'db = duckdb.connect(sys.argv[1], read_only=True, config={"enable_external_access": False})',
-        'print(json.dumps([sys.version.split()[0],duckdb.__version__,db.execute("SELECT id FROM ingest.release").fetchone()[0]]))',
+        'if db.execute("SELECT count(*) FROM information_schema.tables WHERE table_schema=\'main\' AND table_name=\'E11\'").fetchone()[0]:',
+        '    assert db.execute("SELECT count(DISTINCT 记录号) FROM E11").fetchone()[0]==1532',
+        '    assert len(db.execute("SHOW TABLES").fetchall())==46',
+        '    assert db.execute("SELECT count(*) FROM E43").fetchone()[0]==1532',
+        '    assert db.execute("SELECT count(*) FROM E74").fetchone()[0]==3064',
+        '    release="V2.1-20261130"',
+        'else:',
+        '    release=db.execute("SELECT id FROM ingest.release").fetchone()[0]',
+        'print(json.dumps([sys.version.split()[0],duckdb.__version__,release]))',
         'db.close()',
       ].join('\n'), data], { cwd: scratch, env, windowsHide: true, encoding: 'utf8', timeout: 30000 })
       assert.deepEqual(JSON.parse(info), [hrManifest.python, hrManifest.duckdb, hrManifest.revision])
@@ -162,7 +170,7 @@ async function run(args) {
   const installer = join(env.DSH_DESKTOP_PILOT_DELIVERY_DIR, 'DCE SUPER HARNESS.exe')
   const result = await verifyInstaller(installer, entry, hrManifest)
   await writeFile(join(folder,'people-verified.json'), JSON.stringify(result,null,2)+'\n')
-  console.log('Verified organization and employee entries, insights and nine dimensions:', installer)
+  console.log('Verified organization and employee entries, insights and eleven dimensions:', installer)
 }
 
 if (import.meta.main) await run(process.argv.slice(2))

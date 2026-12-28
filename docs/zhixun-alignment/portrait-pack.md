@@ -1,4 +1,12 @@
-# P15 · Windows packaging for nine HR dimensions
+# P15 · Windows packaging for People Insights
+
+P15 · 1.0.44 · [Organization profiles](portrait-insight.md) · F296 F304 F305 K197 K198 K200 H089 H091
+
+First verify ad3fa58 (1.0.43) in integrated-nJehub. The previous default integrated-0854MO was accepted. Then pair 36e33c4 (1.0.44) with scripts/zhixun-hr-preview.json. Keep the V2 single archive check. The standard SHA-256 is ac04c17f361be82d9bf59ed50e5288fdb5efac57f8e44a2080373cea5e7977b2. Verify 18 labels, 21 skill files and both client and server digests. Older photo builds are excluded. The plugin runs independently of Office and Visual Workbench. Production preinstallation is unchanged.
+
+Run pnpm run package:desktop:win:x64:pilot in the desktop root. The integrated integrated-zaBpvW candidate keeps Python and demo databases outside the installer. With no ZHIXUN_HR_DATA_DIR or ZHIXUN_HR_PYTHON override, preview.cmd prefers a complete data/monthly/engine pair and data/python/Scripts/python.exe. Incomplete inputs retain earlier lookup behavior. Keep databases and Python local, preserve local-data and keep bundled data optional.
+
+P15 · 1.0.44 · 36e33c4. 266 tests. Checked 70 organizations and 1,532 employees. Windows RC2 integrated-zaBpvW candidate and default menu option 1 passed scope, monthly report and card checks. Unreleased. Web and Linux pending. Checked the manifest, retired P05 packages, Word landing page and Zhixun identity, Visual startup, HR knowledge base, child scopes, employee return and staging cleanup. Candidate and default SHA-256 match the accepted b4f985383f4ade8aabb12030252e0fc2e5e940f5c2aecf30915f8444cecbba3f. Run node --import tsx scripts/zhixun-development-preview.mjs --accept with the absolute candidate directory and that digest. Recheck using node --test scripts/zhixun-alignment/tests/preview-entry.spec.ts scripts/zhixun-alignment/tests/package-windows-preview.spec.ts. Earlier records follow.
 
 P15 · K198 F305 · 1.0.41. Build both basic and local portrait archives from 7651e3a. Pin versions and hashes in `scripts/zhixun-hr-preview.json`. `scripts/package-windows-preview.mjs` verifies 16 labels and 21 skill files. Chart, left navigator and group title replace directory, trend and alerts. Run `node --test scripts/zhixun-alignment/tests/package-windows-preview.spec.ts` to check rejection of stale and incomplete archives. Promote and run `--accept` only after integrated acceptance.
 
