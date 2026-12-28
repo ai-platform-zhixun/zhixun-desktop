@@ -1,5 +1,7 @@
 # 人力画像工作台 · 智询洞察独立页
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.72 · 66d8859 · 领导在员工画像追问选人授权、调配、梯队和任职评价，画布按问题重组图表与建议。 公共插件 src/ProfileDialogue.tsx 在答复末尾提供 20 题。employee-review.ts 只读本人授权快照，EmployeeDashboard.tsx 重排相关图表。左右同步等待，可追问依据、停止并回看。 tests/employee-insight.test.mjs 与 scripts/check-employee-dialogue.mjs 核查 20 题、依据对照、停止、回看及换人。HR_VERIFY_DIALOGUE=1 复验。314 项测试、50 人 1,000 组问答和五档窗口通过。 综合包及生产待验。
+
 P15 · F305 K197 K199 K200 K201 · ab9cb74 / dc0983e · 人力在组织能力按岗位查看技能对应的重点工作。 公共插件 src/knowledge/Standards.jsx 和 WorkPlanEditor.tsx 以当前岗位技能对照部门本期工作，同名技能关联的事项去重。未匹配的技能单列。输入后可单击新增或应用，候选用“选技能”显式展开。 F305 综合包继承 ab9cb74（插件 main dc0983e）。独立运行，关闭编辑丢弃草稿，退出工作台释放试算，不写 DuckDB。未改宿主接口、权限及任职评定。 scripts/check-work.mjs 复现失焦导致新增失效。独立 Electron 验证单击新增和应用，演示新增至 6 个方向、14 项工作，算法岗模型评测涉及 5 项。切部门、取消、删除和恢复通过。Windows 综合包另验，Web 与 Linux 生产待验。
 
 P15 · F305 K197 K199 K200 K201 H089 H091 · 4beb885 / 73de534 · 综合洞察先判断用人结构和增编依据。试接产品线、排期及按交付结果增编的旧建议停用。 公共插件 plugins/zx-hr-profile/src/OrgDashboard.tsx 与 focus-reading.ts 共用 org-reading.ts 的 diagnose。应用岗职级差额仅在任职评估通过后测算，review-evidence.ts 将单项投入留在工时分析，knowledge/notices.mjs 以专业评定指导培养。 F305 综合预览沿用 P15 独立装配，后续版本继承插件 4beb885。H089 和 H091 继续只读授权部门汇总。无新增开关、权限、接口或写入，原失败重试及会话释放不变。 tests/department-decisions.test.mjs 和 tests/organization-review.test.mjs 验证职级与增编分开、异常优先及追问。scripts/check-structure.mjs 检查满编、中级下限、负荷和 20% 到 25% 的条件测算，拒绝试做及排期建议。 314 tests · Electron 1440 / 1240 / 940 / 768 · Windows standalone · Web pending
