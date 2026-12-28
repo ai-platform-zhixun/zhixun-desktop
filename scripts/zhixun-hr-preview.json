@@ -1,5 +1,5 @@
 {
-  "source": "72c0e42e207864c6c089d3ef6df55d6b94a397c4",
+  "source": "373242c9234631c3be648cb9655477dc8f0cadda",
   "views": [
     "组织画像",
     "组织结构",
@@ -115,7 +115,14 @@
     "pc-units",
     "按期率",
     "优先为",
-    "管理人数与计划不同"
+    "管理人数与计划不同",
+    "pc-actions",
+    "有条件通过",
+    "集团可比单位第",
+    "跟进验收条件",
+    "知识库近期事项",
+    "经验接续",
+    "近期重点"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -141,11 +148,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.76",
-    "sha256": "c9d48589ef1f3c034c8a3aba3d5661756f0ba966a5d725e5cdc3e08fa055e518",
+    "version": "1.0.77",
+    "sha256": "8d561b2f8da48810306c3a30c50243ab2a06c05c6ec203dcc5595445505771bf",
     "files": {
-      "dist/client.js": "6cbb7f3f9b47cbe5f24b74deb2c1ad02ca29f21e0f80240309f745c32e9d893d",
-      "dist/index.js": "a2be5a2ea415cebd9524f4de75250935db6cb7d4163adfdafdd0e82b8f17ec3e"
+      "dist/client.js": "be0c9ce8070fcdf63d02c95159466c834f67a9da6f6fcb005e4cf4140336e9cf",
+      "dist/index.js": "d3f993c68bf613ee8263f2dc08606c795455dc96051a4b7051256e47a515e5d5"
     }
   }
 }
