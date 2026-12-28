@@ -1,5 +1,7 @@
 # P15 · Windows packaging for nine HR dimensions
 
+1.0.35 · 5f4ab73. Check both archives against scripts/zhixun-hr-preview.json on upgrade. Run node --test tests/demo-playback.test.mjs tests/rotation.test.mjs for chat and drill timings and cancellation. With HR_LAYOUT=profile-height scripts/question-toggle-check.mjs measures time to first output and completion in organization insights and an employee dimension.
+
 1.0.34 · 0182f1a. Verify both archives against scripts/zhixun-hr-preview.json after upgrades. Run scripts/profile-height-check.mjs with HR_LAYOUT=profile-height. Check the same left launcher on both insight pages, focus, collapse and reopen, report restoration and removal of the old control.
 
 1.0.33 · a9c26a8. scripts/zhixun-hr-preview.json pins both packages. For upgrades use HR_LAYOUT=profile-height and scripts/profile-height-check.mjs to check the first group, map placement and count, city selection and period changes.

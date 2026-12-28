@@ -2,6 +2,8 @@
 
 English | [中文](portrait-chat.zh.md)
 
+1.0.35 · 5f4ab73. In chat mode playDemo in src/demo-playback.ts holds the generating state for about one second, then reveals local answers in short groups, pausing after punctuation. Larger groups keep long replies within the time limit. Target elapsed time is 1450 ms plus 17 ms per character, clamped to 1650–4500 ms. Stop or leaving the view cancels remaining output. This applies to organization and employee insights, overviews and dimensions without new APIs, data or plugin dependencies.
+
 1.0.34 · 0182f1a. useInsightChat in src/InsightPage.tsx starts closed. The left Zhixun button and suggested questions open the same insight conversation. Closing and reopening preserves it for the current profile. Keep profiles isolated and use the existing dimension conversation on dimension pages. No new host interface or companion plugin is required.
 
 1.0.32 · d3019a5. Use the active organization and period in answers and reports. Distinguish a single month from three consecutive months and join events from current new hires. Keep the existing local data scope.
