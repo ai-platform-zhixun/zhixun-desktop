@@ -1,5 +1,7 @@
 # P15 · Windows 人力画像打包
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.57 · beaec5a · 员工花名册沿用工作台主题与原表格，姓名可点开查看。左侧按集团、单位、部门浏览，移除搜索和筛选项。源码升级不再拦截已验收的桌面预览。 1.0.57 · PortraitSession.tsx 的 RegisterV2 按授权组织路径定位人员，LocalRoster.tsx 按页取照片。bridge.mjs 与 portrait_v2.py 校验本机库，飞泰 jobSkills 按岗位编码取登记技能与要求的交集。preview-pilot.ts 调用 preview-hr.ts 的 verifyPreviewPeople 仅核对共享数据路径及两个非空文件，缺失时在重置前退出。 版本与摘要由 package-windows-preview.mjs 在打包和验收时核对，启动不读取开发版本和清单。先升级共享插件与 scripts/zhixun-hr-preview.json，再切换已核对的本机库和综合包。保留原权限、标签与旧库回退点。 Windows RC2 integrated-GajqNr 与菜单 1 均验证同名部门隔离、翻页返回、原主题和飞创画像。8 项预装，程序 SHA-256 为 4acc20283c269e71e265379c100fd007da1408bf63eb09a4499319a5eb697372。插件 main 合并 e7c6131。仅开发预览，Web 和 Linux 生产待验收。
+
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.55 · be8564a · Windows 综合预览与独立入口共用共享插件 data/engine。默认启动核对数据库文件、源码、预装清单、包内版本及客户端与服务端摘要。 preview.cmd · apps/desktop/scripts/preview-hr.ts · verifyPreviewPeople 在清空或启动前检查，异常退出并释放临时目录。 先更新插件和 scripts/zhixun-hr-preview.json，再验收候选和菜单 1。保留本机库和标签，月报仅显式测试。 Windows RC2 integrated-SprScJ 与默认程序 SHA-256 均为 7744658e127cdc2e2394e2ddf68e11c250b0e711dd34b9c1fc2f17a212755308。8 项预装与菜单 1 已核对。插件主分支合并 563a963。本机开发验收，Web 和 Linux 生产未验收。
 
 P15 · F305 K197 K199 K200 H089 H091 · [智能产品部的岗位设置与人员配置](portrait-insight.zh.md) · 1.0.53 · 57249d6

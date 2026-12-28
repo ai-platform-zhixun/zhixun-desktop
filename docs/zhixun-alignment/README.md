@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.57 · beaec5a · [Organization roster and preview launch checks](portrait-pack.md)
+
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.55 · be8564a · [Shared Windows preview and standalone data](portrait-pack.md)
 
 P15 · K197 K199 K200 H089 H091 · 144b5d1 · [Workforce preview](portrait-insight.md) · UI preview only. The packaged default remains 1.0.53.
