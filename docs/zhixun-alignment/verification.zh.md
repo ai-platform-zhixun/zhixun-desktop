@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.72 · 66d8859 · tests/employee-insight.test.mjs 与 scripts/check-employee-dialogue.mjs 核查 20 题、依据对照、停止、回看及换人。HR_VERIFY_DIALOGUE=1 复验。314 项测试、50 人 1,000 组问答和五档窗口通过。 综合包及生产待验。
+
 P15 · F305 K197 K199 K200 K201 · ab9cb74 / dc0983e · scripts/check-work.mjs 复现失焦导致新增失效。独立 Electron 验证单击新增和应用，演示新增至 6 个方向、14 项工作，算法岗模型评测涉及 5 项。切部门、取消、删除和恢复通过。Windows 综合包另验，Web 与 Linux 生产待验。
 
 P15 · F305 K197 K199 K200 K201 H089 H091 · 4beb885 / 73de534 · tests/department-decisions.test.mjs 和 tests/organization-review.test.mjs 验证职级与增编分开、异常优先及追问。scripts/check-structure.mjs 检查满编、中级下限、负荷和 20% 到 25% 的条件测算，拒绝试做及排期建议。 314 tests · Electron 1440 / 1240 / 940 / 768 · Windows standalone · Web pending

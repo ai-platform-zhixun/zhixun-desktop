@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.72 · 66d8859 · tests/employee-insight.test.mjs and scripts/check-employee-dialogue.mjs cover 20 prompts, evidence, interruption, replay and person changes. Rerun with HR_VERIFY_DIALOGUE=1. All 314 tests, 1,000 questions for 50 profiles and five window widths passed. Integrated and production checks pending.
+
 P15 · F305 K197 K199 K200 K201 · ab9cb74 / dc0983e · scripts/check-work.mjs reproduces lost clicks after blur. Standalone Electron checks cover one-click add and apply, six directions and fourteen initiatives after edits, five model evaluation matches, department isolation, cancel, delete and reset. Windows package checks are separate. Production Web and Linux remain unverified.
 
 P15 · F305 K197 K199 K200 K201 H089 H091 · 4beb885 / 73de534 · tests/department-decisions.test.mjs and tests/organization-review.test.mjs cover staffing decisions, exceptions and follow-ups. scripts/check-structure.mjs checks grade thresholds, persistent load and the conditional 20% to 25% scenario without project instructions. 314 tests · Electron 1440 / 1240 / 940 / 768 · Windows standalone · Web pending
