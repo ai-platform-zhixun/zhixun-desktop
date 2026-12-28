@@ -1,10 +1,10 @@
 # 核查与验收记录
 
-P15 · F305 K197 K199 K200 H089 H091 · 1.0.72 · 66d8859 · tests/employee-insight.test.mjs 与 scripts/check-employee-dialogue.mjs 核查 20 题、依据对照、停止、回看及换人。HR_VERIFY_DIALOGUE=1 复验。314 项测试、50 人 1,000 组问答和五档窗口通过。 综合包及生产待验。
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.72 · 66d8859 · tests/employee-insight.test.mjs 与 scripts/check-employee-dialogue.mjs 核查 20 题、依据对照、停止、回看及换人。HR_VERIFY_DIALOGUE=1 复验。314 项测试、50 人 1,000 组问答和五档窗口通过。综合包员工画布通过，生产待验。
 
-P15 · F305 K197 K199 K200 K201 · ab9cb74 / dc0983e · scripts/check-work.mjs 复现失焦导致新增失效。独立 Electron 验证单击新增和应用，演示新增至 6 个方向、14 项工作，算法岗模型评测涉及 5 项。切部门、取消、删除和恢复通过。Windows 综合包另验，Web 与 Linux 生产待验。
+P15 · F305 K197 K199 K200 K201 · ab9cb74 / dc0983e · scripts/check-work.mjs 复现失焦导致新增失效。独立 Electron 验证单击新增和应用，演示新增至 6 个方向、14 项工作，算法岗模型评测涉及 5 项。切部门、取消、删除和恢复通过。Windows 综合包已验，Web 与 Linux 生产待验。
 
-P15 · F305 K197 K199 K200 K201 H089 H091 · 4beb885 / 73de534 · tests/department-decisions.test.mjs 和 tests/organization-review.test.mjs 验证职级与增编分开、异常优先及追问。scripts/check-structure.mjs 检查满编、中级下限、负荷和 20% 到 25% 的条件测算，拒绝试做及排期建议。 314 tests · Electron 1440 / 1240 / 940 / 768 · Windows standalone · Web pending
+P15 · F305 K197 K199 K200 K201 H089 H091 · 4beb885 / 73de534 · 综合预览 1.0.72 已验收。 tests/department-decisions.test.mjs 和 tests/organization-review.test.mjs 验证职级与增编分开、异常优先及追问。scripts/check-structure.mjs 检查满编、中级下限、负荷和 20% 到 25% 的条件测算，拒绝试做及排期建议。 314 tests · Electron 1440 / 1240 / 940 / 768 · Windows standalone · Web pending · Windows 综合预览 1.0.72 · 66d8859 / 22671bf · integrated-ctPTG6。候选与默认菜单 1 验证 92 项预装标识及 3 项人力判断，覆盖综合洞察、询问增编、职级测算、知识库、重点工作与员工画布。候选另验办公、启动偏好及禁装项。生产 Web 待验。 SHA-256 945c7f946b281c0ca31759084cd995fae93f375f8eaeda14e0e6f0873df2f8dd
 
 P15 · F305 K197 K199 K200 K201 · 1.0.71 · 5828f4e / b3a612c · check-work.mjs、check-knowledge-entry.mjs 核对卡片定位、分组、技能筛选、修改回显、恢复及部门隔离。Windows RC2 integrated-5cYY0M 核实两种启动选项、候选及默认菜单 1 的 8 项预装和 1.0.71。智能产品部 5 个长期方向、13 项近期工作、4 项模型评测关联及恢复通过。SHA256 991772225a797ff182b2701aecaa5a7d94b6a5957cd53666629569e8f6030451。Web 与 Linux 生产待验。
 
