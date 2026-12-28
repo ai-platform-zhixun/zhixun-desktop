@@ -1,5 +1,9 @@
 # People Insights · Standalone insights
 
+P15 · 1.0.52 · 77cfd35 · K197 K199 K200 H089 H091. The local head office roster keeps only employees with photos and unambiguous names. Both conflict groups are identified before filtering. Rows without photos, test accounts and all members of those groups are excluded. One local roster retains original records and photos by ID. Other units are unchanged.
+
+The 1.0.52 standalone Windows preview passed type checks, 268 tests and Electron verification. Checks covered all 337 photos, 1,081 employee profiles and 62 organizations. Requests for profiles and photos for 34 excluded IDs were rejected. No changes to the base, F305 preload or model access. Integrated desktop and Web/Linux checks are pending. Unreleased.
+
 P15 · 1.0.51 · f489e09 · K197 K199 K200 H089 H091. Feichuang retains 402 employees across 17 departments. The 36-person platform team handles cloud migration. Eight staff in Quality Control own process quality, efficiency and release review. Open priorities to inspect team commitments and handoffs.
 
 The 1.0.51 Windows standalone preview passed type checks, 268 tests and Electron checks for 17 priorities, 18 deliveries and 11 handoffs. Head-office records and photos are unchanged. No changes to the base, F305, permissions or models. Integrated desktop, Web and Linux verification remain open. Unreleased.
