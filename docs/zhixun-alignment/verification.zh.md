@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+P15 · K197 K199 K200 K201 · H089 H091 · 1.0.82 · d1504b1 / 4adbc22 · tests/employee-performance.test.mjs 验证断年和跨岗，tests/product-employee-scenarios.test.mjs 验证全组 22 人、20 个问题与任务明细隔离。 Chrome 24 × 7 · Electron · 338 passed · F305 / Web pending
+
 P15 · K197 K200 K201 · 99b638b · 插件 99b638b 在 Windows 独立 Electron 用 scripts/check-department-charts.mjs、check-knowledge-entry.mjs、check-peers.mjs 核对四图、标准、汇报隐名及直属范围。52 项回归通过。综合包和生产待验收。
 
 P15 · K197 K200 · 1.0.81 · 55b2df8 / 307b4f8 · tests/workbench.test.mjs 对照双入口与汇报状态，tests/organization-navigation.test.mjs 核对正文。 Chrome · Electron · 334 passed · 1 skipped · F305 / Web pending

@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · K197 K199 K200 K201 · H089 H091 · 1.0.82 · d1504b1 / 4adbc22 · tests/employee-performance.test.mjs checks gaps and transfers. tests/product-employee-scenarios.test.mjs covers 22 people, 20 prompts and task detail exclusion. Chrome 24 × 7 · Electron · 338 passed · F305 / Web pending
+
 P15 · K197 K200 K201 · 99b638b · Plugin 99b638b passed 52 regression cases. Windows standalone Electron checks in scripts/check-department-charts.mjs, check-knowledge-entry.mjs and check-peers.mjs cover charts, standards, hidden names in reports and direct children. Integrated and production checks remain open.
 
 P15 · K197 K200 · 1.0.81 · 55b2df8 / 307b4f8 · tests/workbench.test.mjs checks both entry points and report mode. tests/organization-navigation.test.mjs checks headings. Chrome · Electron · 334 passed · 1 skipped · F305 / Web pending

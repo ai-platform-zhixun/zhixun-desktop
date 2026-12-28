@@ -1,5 +1,7 @@
 # 人力画像工作台 · 智询洞察独立页
 
+P15 · K197 K199 K200 K201 · H089 H091 · 1.0.82 · d1504b1 / 4adbc22 · 员工画像收起事务记录，按任职阶段展示专业经历。首页突出绩效持续性，成就信息展示同年分布与独立潜力九宫格。 公共插件 plugins/zx-hr-profile 的 runtime/portrait_v2.py 在 v2_leader_employee 返回 employeeContext.performance。src/employee-performance.ts 要求同标准三年优秀才标持续高绩效。src/EmployeePerformance.tsx 与 src/employee-review.ts 共用原岗、跨岗及现岗判断。 保持独立安装、H089 H091 查询权限和资料名册隔离。只读 E53，E56 演示盘点可选，缺任一轴不定位。未改底座、F305 预装或宿主协议。 tests/employee-performance.test.mjs 验证断年和跨岗，tests/product-employee-scenarios.test.mjs 验证全组 22 人、20 个问题与任务明细隔离。 Chrome 24 × 7 · Electron · 338 passed · F305 / Web pending
+
 P15 · K197 K200 K201 · 99b638b · 部门洞察一图对应关注点，关怀名单按需展开。 公共插件 plugins/zx-hr-profile/src/StructureReview.tsx、ProfessionalReview.tsx 和 OrgSections.tsx 将职级差距归入结构，分岗显示新老搭配、关键技能和工时参照。runtime/portrait_v2.py 只读投影智能应用岗及智能应用开发。skill-coverage.ts 在高级人员登记齐全时判断精通覆盖。集团同班制部门排名和当月集团均值分列，持续三个月超过 110% 的名单只在部门按需显示。 沿用 P15 独立安装，保留原库和详情入口。底座、H089 H091 接口、权限和 F305 预装不变。 插件 99b638b 在 Windows 独立 Electron 用 scripts/check-department-charts.mjs、check-knowledge-entry.mjs、check-peers.mjs 核对四图、标准、汇报隐名及直属范围。52 项回归通过。综合包和生产待验收。
 
 P15 · K197 K200 · 1.0.81 · 55b2df8 / 307b4f8 · 员工和组织画像的顶部智询洞察恢复蓝色双星，智询对话按钮及正文洞察沿用智询 Logo。 公共插件 plugins/zx-hr-profile/src/ProfileRibbon.tsx 的首维使用 Charts.tsx 的 sparkle，正文保留 InsightLogo.tsx。 沿用原导航权限和独立安装方式。仅调整插件内图形，底座、宿主接口、F305 预装及数据不变。 tests/workbench.test.mjs 对照双入口与汇报状态，tests/organization-navigation.test.mjs 核对正文。 Chrome · Electron · 334 passed · 1 skipped · F305 / Web pending
