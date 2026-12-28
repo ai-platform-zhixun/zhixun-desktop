@@ -1,5 +1,7 @@
 # Windows 桌面综合预览
 
+P15 · F305 K197 K200 · 1.0.64 · e84f0f9 · 组织洞察按管理层级分析人员结构、持续压力和交付情况，分开说明判断及建议。 1.0.64 · department-decisions.ts 根据授权岗位汇总和职级标准试算符合容差与岗位下限的最少转级人数。StructureReview.tsx、org-reading.ts 和 focus-reading.ts 分别展示部门建议、跨指标判断及同口径追问。 F305 继承共享插件 e84f0f9 和 scripts/zhixun-hr-preview.json。独立本地计算，无外送、人员审批或写库，缺失条件时不推算转级。宿主契约不变。 department-decisions.test.mjs 和 check-structure.mjs 区分达标、精确目标和未满足条件。Windows RC2 integrated-NbqkWD 验证启动两选项，综合候选与默认菜单 1 核实 8 项预装，智能产品部试算 11/5/4 和追问。SHA256 b1ded645e3714afa5ddc0665ce58ba20b42e324e6ec72f2c177488ad26f7b970。Web 与 Linux 生产待验。
+
 P15 · F305 K197 K200 · 1.0.63 · 42b6145 · 智询洞察复用本机智询标识，图下的标题与整段分析垂直居中。 1.0.63 · ProfileRibbon.tsx 和结构页 StructureReview.tsx 使用 InsightLogo.tsx 及 brand.png。structure-review.css 按整段内容居中，保留专业维度图标、返回与重新生成操作。 继承共享插件 42b6145 与 scripts/zhixun-hr-preview.json，F305 继续使用综合预览。数据与宿主契约不变。 check-structure.mjs 检查四张结构卡在四档窗口的中心偏差不超过 1 像素。Windows RC2 integrated-va1U1z 完整重启验证两种启动选项，候选与默认菜单 1 核实 8 项预装、组织与员工入口、四个洞察框，保留本地数据。程序 SHA256 4fd76e35c682570074ff72b34b8d589f61a589c3263a2f3b2bb674ce911af013。Web 及 Linux 生产待验。
 
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.62 · 39457b1 · 人力知识库的知识管理支持按标签配置部门和岗位。选择部门定位、核对岗位与人员、试算确认，原标签维护在标签规则中。 1.0.62 · AnalysisDemo.tsx 提供两个入口。src/knowledge 在本机读取部门岗位汇总，按标签推荐职级目标、专家要求和新入职比例。岗位 JD 在本机解析。 继承共享插件、职级预设、H089 和 H091。核对 scripts/zhixun-hr-preview.json 与 DuckDB 职级目标。退出清空试算，数据库只读，缺项不补值。 Windows RC2 integrated-YxUjUH 与菜单 1 均通过知识管理、标签规则和智能产品部职级核验。8 项预装。SHA-256 为 160617f70524953d720f09269d61a53d8373b6f9aa4f68304476bb93dd918ec5。插件 main 合并 a2bccec。仅本机开发验收，Web 和 Linux 生产待验。

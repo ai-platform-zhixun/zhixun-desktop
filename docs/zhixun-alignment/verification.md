@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · F305 K197 K200 · 1.0.64 · e84f0f9 · department-decisions.test.mjs and check-structure.mjs distinguish acceptable ranges from exact targets and incomplete scenarios. Windows RC2 integrated-NbqkWD verified both startup options. The candidate and default menu option 1 verified eight preinstalls, the 11/5/4 scenario and follow-up answers. SHA256 b1ded645e3714afa5ddc0665ce58ba20b42e324e6ec72f2c177488ad26f7b970. Production Web and Linux remain unverified.
+
 P15 · F305 K197 K200 · 1.0.63 · 42b6145 · check-structure.mjs verifies four cards at four widths with a one-pixel alignment tolerance. Windows RC2 integrated-va1U1z verified both startup options after relaunch. Candidate and default menu option 1 checked eight preinstalls, both ribbons and four readings with local data retained. SHA256 4fd76e35c682570074ff72b34b8d589f61a589c3263a2f3b2bb674ce911af013. Production Web and Linux remain unverified.
 
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.62 · 39457b1 · knowledge.test.mjs checks staffing bands and gaps. check-knowledge-entry.mjs covers templates, role review, local JD import, department isolation and undo.  Windows RC2 integrated-YxUjUH and menu option 1 passed the standards, tag rules and grade checks. Eight plugins verified. SHA-256 160617f70524953d720f09269d61a53d8373b6f9aa4f68304476bb93dd918ec5. Plugin main merge a2bccec. Web and Linux production remain unverified.
