@@ -66,13 +66,15 @@ it.runIf(fixture)('activates installed panels and verifies the selected desktop 
   }, { expected: origin, tags: legacyProbe ? '' : meta! })
   const officeErrors: string[] = []
   const officeCalls = new Set<string>()
-  page.on('response', response => {
+  const officeOperation = (body: unknown) =>
+    body && typeof body === 'object' && 'op' in body && typeof body.op === 'string' ? body.op : undefined
+  page.on('response', (response) => {
     if (new URL(response.url()).pathname !== '/api/zx-office' || response.request().method() !== 'POST') return
-    const op = response.request().postDataJSON().op ?? 'launch'
+    const op = officeOperation(response.request().postDataJSON()) ?? 'launch'
     if (response.ok()) officeCalls.add(op)
-    else officeErrors.push(op + ' ' + response.status())
+    else officeErrors.push(`${op} ${response.status()}`)
   })
-  await page.route('**/*', async route => {
+  await page.route('**/*', async (route) => {
     const url = new URL(route.request().url())
     if (url.origin === officeOrigin) return route.continue()
     if (url.origin !== origin) return route.abort()
@@ -80,10 +82,14 @@ it.runIf(fixture)('activates installed panels and verifies the selected desktop 
       const asset = await serveWebDocument(new Request(url), resolve(import.meta.dirname, '../../desktop/resources/dce-harness'))
       return route.fulfill({ status: asset.status, contentType: asset.headers.get('content-type')!, body: Buffer.from(await asset.arrayBuffer()) })
     }
-    if (engine && url.pathname === '/api/zx-office' && route.request().method() === 'POST' && !route.request().postDataJSON().op) {
+    if (engine && url.pathname === '/api/zx-office' && route.request().method() === 'POST' && !officeOperation(route.request().postDataJSON())) {
       const response = await route.fetch({ maxRedirects: 0, timeout: 35_000 })
       if (response.ok()) {
-        const service = new URL((await response.json()).url)
+        const body: unknown = await response.json()
+        if (!body || typeof body !== 'object' || !('url' in body) || typeof body.url !== 'string') {
+          throw new Error('Office launch response is missing the editor URL')
+        }
+        const service = new URL(body.url)
         if (service.protocol === 'http:' && service.hostname === '127.0.0.1' && service.port && service.pathname === '/docs/') {
           officeOrigin = service.origin
         }
@@ -98,8 +104,8 @@ it.runIf(fixture)('activates installed panels and verifies the selected desktop 
     page.waitForResponse('**/api/session/create', { timeout: 45_000 }),
     page.goto(origin + '/', { timeout: 45_000 }),
   ])
-  const { result } = await created.json()
-  expect(result.ok, result.error?.code).toBe(true)
+  const createdSession: unknown = await created.json()
+  expect(createdSession).toMatchObject({ result: { ok: true } })
   expect(scaffold.ctx.agentPresets.isFixed).toBe(true)
   expect(scaffold.ctx.get('pluginManager')).toBeUndefined()
   const input = page.locator('[data-composer-input][contenteditable=true]:visible').first()
@@ -250,7 +256,7 @@ it.runIf(fixture)('activates installed panels and verifies the selected desktop 
       // This local rehearsal exercises the ten review transitions, not the answer quality.
       for (let i = 1; i <= 10; i++) {
         await choose('判对')
-        await desk.getByText('已复核 ' + i + ' / 10').first().waitFor()
+        await desk.getByText(`已复核 ${i} / 10`).first().waitFor()
       }
       await choose('确认验收')
       await choose('开通演练查询')
