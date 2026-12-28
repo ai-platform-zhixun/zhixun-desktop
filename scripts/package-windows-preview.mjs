@@ -29,6 +29,9 @@ export function validate(entry, files, views) {
     assert.equal(files[path], hash, 'Unverified HR component: ' + path)
   }
   for (const label of pins.views) assert(views.includes(label), 'Missing HR view: ' + label)
+  for (const obsolete of ['oi-rail', 'oi-nav', '洞察主题']) {
+    assert(!views.includes(obsolete), 'Obsolete HR navigation: ' + obsolete)
+  }
 }
 
 // Freeze the exact archive selected for this run. Never search old build folders for staff data.

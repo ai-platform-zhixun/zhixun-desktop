@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.68 · aa22f97 · [Three cards open full-width insights. Four daily and monthly tiles open workload details. Grade settings use staffing criteria.](portrait-insight.md)
+
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.66 · fdd8999 · [Staffing now owns professional grades. Capability distinguishes self-ratings from assessments. Operations separates daily attendance from closed monthly workload.](portrait-insight.md)
 
 P15 · F305 K197 K200 · 1.0.65 · 2da0d57 · [Review internal candidates, development needs and transfer conditions using peer registrations, current assignments and annual performance.](portrait-insight.md)

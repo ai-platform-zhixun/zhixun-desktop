@@ -1,5 +1,5 @@
 {
-  "source": "2da0d578e58df824af0e6acc204cfca2417ef355",
+  "source": "aa22f976e49d4fbc07b2b93786d7697af536a8b7",
   "views": [
     "组织画像",
     "组织结构",
@@ -47,7 +47,24 @@
     "履历与能力",
     "绩效与奖惩",
     "工作特点与状态",
-    "本部门同岗使用登记"
+    "本部门同岗使用登记",
+    "当日实际到岗",
+    "当日休假",
+    "当日出差",
+    "专业技能差距",
+    "培养与验证",
+    "岗位负荷与持续性",
+    "工时投入方向",
+    "年龄结构",
+    "新老员工搭配",
+    "运行情况详情",
+    "年度重点事项",
+    "年度明细",
+    "基础建设",
+    "业务应用",
+    "当日记录不全",
+    "成员名册",
+    "综合洞察"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -73,11 +90,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.65",
-    "sha256": "e0080eff330ee8a9542bfc27fa78e9244ac9df770cb4a417283a8f7033baa731",
+    "version": "1.0.68",
+    "sha256": "69701c65f9562fdc5b0d797e47277b2ec9bfe59221fc3ce33af0f037a320c708",
     "files": {
-      "dist/client.js": "5cc02d34dfdb7980ce624e4c93254f8ccaa3e2266b630cf033ce7edee982ae0d",
-      "dist/index.js": "469f7837f1f238d64e2f9d81298fe26b39fe11c348abf51dfc241cd90a742457"
+      "dist/client.js": "2a2852896280e3ce8ec1606310ba50673e3c30c382e683bfe0af103c1ccfb480",
+      "dist/index.js": "f3e046d606278d6be4388d67ffcc4990c900d1ed38156d9a48de54f98828db65"
     }
   }
 }

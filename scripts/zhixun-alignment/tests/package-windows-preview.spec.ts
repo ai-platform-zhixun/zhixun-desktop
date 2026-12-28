@@ -20,13 +20,15 @@ void test('custom manifests stay isolated, incomplete delivery settings fail clo
 
 void test('approved HR packages cover eleven dimensions and keep the old photo roster out of V2', async () => {
   const { validate, pins } = await import('../../package-windows-preview.mjs')
-  assert.equal(pins.views.length, 47)
-  assert.equal(new Set(pins.views).size, 47)
+  assert.equal(pins.views.length, 64)
+  assert.equal(new Set(pins.views).size, pins.views.length)
   for (const label of ['履历与能力','绩效与奖惩','工作特点与状态','本部门同岗使用登记'])
     assert.ok(pins.views.includes(label))
   for (const label of ['组织结构','人员配置','组织能力','工时投入','基本信息','关键历练','能力素质','性格特点','成就信息','工作投入','敬业度'])
     assert.ok(pins.views.includes(label))
-  assert.equal(pins.basic.version,'1.0.65')
+  for (const label of ['本部门同岗使用登记','专业技能差距','当日实际到岗','新老员工搭配','年度明细','年度重点事项','当日记录不全','成员名册','综合洞察'])
+    assert.ok(pins.views.includes(label), label)
+  assert.equal(pins.basic.version,'1.0.68')
   assert.equal(pins.portraits,undefined)
   for (const label of ['组织画像','员工画像','智询洞察','人力知识库','语料管理','标签总览','知识管理','组织洞察标准','岗位快捷标签','试算确认','组织结构图','左侧导航','大连商品交易所集团画像','岗位规划年度','年度规划','人员队伍','在册','实际在岗','专业职级','组织目录','集团全员','员工花名册','默认男性头像','默认女性头像','轮岗经历','画像对话','输入当前画像的问题','智能生成中','与上月比','与去年同期比','党员分布','查看整体判断']) assert.ok(pins.views.includes(label))
   assert.ok(pins.views.every(label=>!/概览|全部信息/.test(label)))
@@ -36,6 +38,8 @@ void test('approved HR packages cover eleven dimensions and keep the old photo r
     assert.throws(() => validate(entry, {...pins.skills, ...entry.files}, pins.views.slice(1)))
     assert.throws(() => validate(entry, {...pins.skills, ...entry.files, 'dist/client.js':'stale'}, pins.views))
     assert.throws(() => validate(entry, entry.files, pins.views))
+    for (const obsolete of ['oi-rail','oi-nav','洞察主题'])
+      assert.throws(() => validate(entry, {...pins.skills, ...entry.files}, pins.views.join(' ')+' '+obsolete), /Obsolete HR navigation/)
   }
 })
 
