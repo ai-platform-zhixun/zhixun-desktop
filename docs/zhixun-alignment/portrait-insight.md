@@ -1,5 +1,11 @@
 # People Insights · Standalone insights
 
+P15 · 1.0.54 · 5f6c062 · K197 K199 K200 H089 H091
+
+P15 · 1.0.54 · 5f6c062 · Windows standalone profiles show annual plans, approved staffing and aggregate leave. Feichuang had 433 employees in November and added two in December. Check initiatives and funded posts under structure, then titles, grades, hires and availability under staffing. The seven employee dimensions retain existing access checks. Keep the two views from 57249d6. Retain isolated monthly data and exclude the roster from packages.
+
+Source · HR_VERIFY_ANNUAL=1, tests/verify-local-book.py and scripts/check-annual-book.mjs. 275 tests, 62 organizations, 1,114 employee profiles and the standalone Electron entry passed. Approved and staffed positions both total 22, with 21 available. Validated preview-portrait.cmd --smoke on Windows. All 31 package entries exclude business databases, rosters and employee photos. Host permissions, platform switches and the default preview are unchanged. The integrated preview and Linux Web were unchanged.
+
 P15 · 1.0.49 · 1b33d82 · [Windows RC2](portrait-pack.md)
 
 P15 · 1.0.49 · 1b33d82 · F305 K197 K199 K200 H089 H091. The Windows RC2 preview shows staffing, workload and delivery followed by one synthesis. In-page navigation links to chart and text pairs for structure, composition and skills. Compare direct units or departments. Inspect roles and assignments within a department. The 1.0.50 through 1.0.52 roster and unit work plans stay in separate local previews.
