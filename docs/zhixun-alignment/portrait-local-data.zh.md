@@ -1,5 +1,17 @@
 # P15 · 人力画像本地文件
 
+P15 · K197 H089 H091 · 1.0.41。`Home.tsx` 沿用只读集团范围。`directory-tree.ts` 过滤具名分支并保留原单位和部门下标。两种选择器共用结果和搜索词，返回保留展开位置。无匹配可清空，目录读取失败可重试。统计值仅在选入的画像内展示。未变更查询、标签库、数据目录、接口权限或宿主释放约定。用 `leadership` 检查七单位、81 个具名部门、飞创十四部和回访，另注入 503 验证恢复。
+
+P15 · K200 K201 H089 H091 · 1.0.40 · 92859db。`src/dashboard.ts` 只在 FC14 集团批次、未筛选、七家单位及人数均匹配时展示演示趋势、验收与关注。其余范围显示授权名录和在册数。2026 年 11 月在册 1,532 人，环比增加 3 人。工时饱和度 118.5%，上升 2.4 个百分点。验收 36/48 项。花名册保留 12 月 19 日快照日期，有统计值时显示对应快捷筛选。`tests/dashboard.test.mjs` 核对总量、原下钻序号、月末值、空集合与错批回退。双库、访问边界、数据结构不变。
+
+K201 · 5353f83 · 1.0.39。K197 K200 H091 F305。scripts/reorganize-feichuang.py 将飞创 402 人归入 14 个直属部门。runtime/profile_queries.py 按首次入集团日期计新人，src/scope-insights.ts 显示智能产品部 20 人中 10 人为新人。 升级配套 FC14 批次，保留旧库及个人标签库。按批次隔离结果，内部调动不重置入职日期。 K201 · 插件 6688a94 的 tests/feichuang_test.py、portrait_source_test.py、profile_coverage_test.py 和 260 项测试通过。Windows RC2 integrated-rCvJyv 及快捷方式核对部门人数、50% 新人和员工归属。 仅本机开发预览，未发布。Linux 生产待验收。
+
+P15 · H089 H091 K200 · 1.0.38。原范围查询在集团层多返回 structure。runtime/profile_queries.py 按原部门序号汇总人数，src/directory-tree.ts 保留未命名分组的索引，过滤后仍按原路径进入。目录不额外返回成员资料，失败可重试。src/decision-cards.ts 只为集团和信息科技二部补 10 月累计验收 30、3 项，依据标明演示补值。11 月分别 36、4 项。业务库只读，未新增接口、权限或写入。
+
+K201 · aa75450 · 1.0.37 的 src/demo-rules.ts 通过 managedPortraitKeys 只将 21 条可复用画像摘录与 15 项基础规则加入预置目录。总览、管理和引用共 36 项，员工 20 项、组织 16 项。81 条描述仅供画像追溯。 升级保留画像历史别名和规则依赖。年龄结构按本组织原文占比取值，净增保留人数。 K201 · node --test tests/portrait-tags.test.mjs 核对九维数量、前台证据和阈值。断网 Edge 检查三处目录，独立插件核对默认 36 项。 Windows RC2 开发包。仅预置目录收录范围调整，用户复制和新建的标签继续可用，未发布。
+
+K201 · 5057ff1 · 103fbe1 · 1.0.36 的 Workbench.tsx 直接加载 AnalysisDemo.tsx，点击 AI 分析引擎即显示标签总览。取消离开保留现场，确认返回清除本次操作。 升级沿用单入口，移除旧工作区及返回工作区按钮。保留原双库和预览数据。 HR_LAYOUT=engine 运行 scripts/portrait-electron.mjs，复验五项导航、117 张标签卡及返回重进。 P15 F305 · 桌面快捷方式菜单 1 实测直达新版总览。Windows RC2 综合候选实测差旅和财务字段复用、四步创建、执行任务、生成两条组织洞察及回查依据。仅本机会话，未发布。 本条替代以下历史入口说明。离线构建 scripts/build-tag-demo.mjs 校验桌面评价模块未写入输出。
+
 1.0.32 · d3019a5 · 只读库生成指定批次的人员月度记录。runtime/portrait_source.py 的 prepare_monthly_load 和 runtime/profile_queries.py 的 scope_breakdown 共用人员归属。按有效人日加权，单月有效工作日至少 10 天且日均至少 8.5 小时才计高负荷，连续三个月逐月核对。未分部门的 23 人保留在单位层，避免跨层重复计数。切换批次执行 data/python/Scripts/python.exe scripts/personnel-rollup.py 对账，确认来源后用 --write 重建快照。
 
 K201 · 1.0.31 · bd26f4b · runtime/profile_queries.py 中 11 月个人高负荷改为有效工作日不少于 10 天且日均工时达到 8.5 小时。src/insight-workload.ts 用相同的出勤条件。tests/roster_sample_test.py 比对去重汇总并仅抽查 11 人。

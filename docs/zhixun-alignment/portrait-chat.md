@@ -1,5 +1,11 @@
 # P15 · Scoped portrait conversation
 
+P15 · K199 K200 H089 · 1.0.41. Chat in `ProfileRibbon.tsx` controls the current conversation. Insights returns to the reading page. `Organization.tsx` targets the active chat panel. Report mode hides chat and restores it on exit. Traditional dashboards do not add chat. More exposes applicable notes, refresh, regeneration and topics. Permissions, cancellation, clearing, recovery and resource cleanup stay unchanged. `profile-height` checks focus, collapse, report restoration and suggested questions.
+
+P15 · K199 H090 H092 · 1.0.40 · 92859db. The new layout reuses existing conversations, scope, identity and presentation permissions. `HR_LAYOUT=profile-height` checks chat entry on both profiles, stop, clear, follow-up, collapsing, presentation restoration and short dark windows. The checks use demo answers without a production model.
+
+P15 · K199 K200 · 1.0.38. InsightPage.tsx places chat and presentation actions in the subject toolbar. Presentation mode has its own exit button and restores the prior chat state. The profile-height check exercises focus, collapse, stop, follow-up and exit. H090 and H092 retain the same model, identity and session isolation.
+
 English | [中文](portrait-chat.zh.md)
 
 1.0.36 · 33ba119. src/review360.ts answers questions by trait or criterion. src/reading-basis.ts, Competencies and the employee header use the same review, retaining supervisor text and summarizing peer and direct report feedback.

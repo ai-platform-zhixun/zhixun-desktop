@@ -127,9 +127,10 @@ export async function verifyGalleryEntry(page, capture) {
   const shell = page.locator('.vw-gallery-shell')
   const welcome = shell.locator('.vw-gallery-welcome')
   if (!await welcome.isVisible()) await shell.getByRole('button', { name: '新建数图', exact: true }).click()
-  await welcome.getByRole('heading', { name: '用图看数据', exact: true }).waitFor()
-  assert.equal(await welcome.getByRole('button').count(), 3)
-  assert.equal(await welcome.getByRole('region', { name: '人力资源看板 · 示例' }).locator('svg').count(), 2)
+  await shell.getByRole('heading', { name: '数图首页', exact: true }).waitFor({ timeout: 5000 })
+  assert.equal(await welcome.locator('.vw-welcome-action').count(), 3)
+  assert.equal(await welcome.locator('.vw-welcome-dashboard').count(), 0)
+  await welcome.getByRole('searchbox', { name: '搜索作品名称' }).waitFor()
   assert.equal(await shell.getByRole('button', { name: '组件库', exact: true }).count(), 0)
   if (capture) await capture('welcome', shell)
   await welcome.getByRole('button', { name: '制作一个看板', exact: true }).click()
@@ -695,11 +696,24 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   if (capture) await capture('people-masonry', collection)
   const allTemplates = templates.getByRole('button', { name: '全部模板', exact: true })
   await allTemplates.click()
-  await page.waitForFunction(() => {
-    const tally = document.querySelector('.vw-gallery-side-content [aria-pressed=true] span')
-    const cards = document.querySelectorAll('.vw-gallery-collection > article')
-    return cards.length === 8 && Number(tally?.textContent) === cards.length
+  // Desktop adds generated business templates to the eight portable samples.
+  const available = await page.evaluate(async () => {
+    const response = await fetch('api/zx-visual-workbench/templates-list', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ gallery: true }),
+    })
+    const result = await response.json()
+    if (!response.ok || !result.ok) throw new Error('Could not read the gallery template catalog')
+    return result.templates.filter(item => item.kind !== 'group').map(item => item.id)
   })
+  for (const id of ['monthly', 'weekly', 'trend', 'targets', 'budget', 'conversion', 'schedule', 'workflow']) {
+    assert.ok(available.includes('template-' + id), 'Missing bundled template ' + id)
+  }
+  assert.equal(available.length, new Set(available).size)
+  await page.waitForFunction(expected => {
+    const tally = document.querySelector('.vw-gallery-side-content [aria-pressed=true] span')
+    const cards = document.querySelectorAll('.vw-gallery-collection > article[data-kind=template]')
+    return cards.length === expected && Number(tally?.textContent) === expected
+  }, available.length)
   await assertMasonryOrder(collection, 3, { tallestFirst: false })
   if (capture) await capture('new-templates', shell)
   const reports = templates.getByRole('button', { name: '概览汇报', exact: true })

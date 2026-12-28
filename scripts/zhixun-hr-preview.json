@@ -1,18 +1,22 @@
 {
-  "source": "33ba1195441fcf98eb60f9193c66e0bc66e2ad7d",
+  "source": "7651e3aa48f5d33434b6bab252d6b666ba2b5688",
   "views": [
-    "组织概览",
+    "组织画像",
     "组织结构",
     "人员配置",
     "组织能力",
     "工时投入",
-    "员工概览",
+    "员工画像",
     "基本信息",
     "关键历练",
     "能力素质",
     "成就信息",
     "工作投入",
-    "智询洞察"
+    "智询洞察",
+    "人力知识库",
+    "组织结构图",
+    "左侧导航",
+    "大连商品交易所集团画像"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -38,19 +42,19 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.36",
-    "sha256": "c9bb6fd47b03d25319de20d00351768f3264d47b27fd2d9796a86c39cdb6264e",
+    "version": "1.0.41",
+    "sha256": "52034675e26b95b7b896d9ad32624d78ff1c5e5fb5f23a8a18f11e0b7119672c",
     "files": {
-      "dist/client.js": "c6a3d950556e2659ea938b2f2fc4247e9eb86773371f089081c95e194053fd2c",
-      "dist/index.js": "cb144f5a0e4c75455972d0d83dad91001ab15f5e8222f11eda72beb52677b5a3"
+      "dist/client.js": "0052d55e3da4419778b33f971aae5116a135d330e6ef45ecac512a8938c8edde",
+      "dist/index.js": "eb2ec7716cb4ca0248d4fd3ada594325f51a2721b4c42a6997d6ff4e225efba4"
     }
   },
   "portraits": {
-    "version": "1.0.36-portraits.5",
-    "sha256": "b265ada2f8a9be1ab12fccfa485159224d237ed44d776f546123ca0a4f44992f",
+    "version": "1.0.41-portraits.5",
+    "sha256": "4ff62c1ef002ea1273862465a22a9195f0da923e312c1033befb489bffec5fcd",
     "files": {
-      "dist/client.js": "e7d629005c9e1d5208c9e53e4bdeba1242ef3db26a1b2c39f9f3ba7df157aa90",
-      "dist/index.js": "cb144f5a0e4c75455972d0d83dad91001ab15f5e8222f11eda72beb52677b5a3"
+      "dist/client.js": "fc08924f601b14cc7645b1cc6ad6e9863c1f943891040323acf3e4e2cb37bba0",
+      "dist/index.js": "eb2ec7716cb4ca0248d4fd3ada594325f51a2721b4c42a6997d6ff4e225efba4"
     }
   }
 }

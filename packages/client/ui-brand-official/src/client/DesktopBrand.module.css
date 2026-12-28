@@ -8,6 +8,19 @@
   text-align: center;
 }
 
+/* Keep embedded conversations and sidebar marks at their requested size. */
+[data-conversation-variant='main'] .heroMark {
+  --hero-mark-size: clamp(34px, 4.4vw, 44px);
+  width: var(--hero-mark-size);
+  height: var(--hero-mark-size);
+}
+
+[data-conversation-variant='main'] .heroTitle {
+  font-size: clamp(21px, 2.6vw, 26px);
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
 .wordmark {
   display: inline-flex;
   align-items: center;

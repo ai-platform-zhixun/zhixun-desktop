@@ -157,6 +157,7 @@ function apply(ctx: ClientCtx): void {
         key: sessionId, sessionId, lang: langOf(), sessions: ctx.sessions, SessionProvider: Provider, renderSlot, canvas, draftReview, useRunning,
       }) : undefined
     if (!editing && !openResult) return h(WorkbenchGallery, {
+      onReturn: returnToSession,
       lang: langOf(), onInsertPrompt: insertCreationPrompt, onSubmitPrompt: submitCreationPrompt, onReadPrompt: readCreationDraft,
       blockedDraftTargets: blockedTargets,
       onPrepareTemplatePrompt: prepareTemplatePrompt,

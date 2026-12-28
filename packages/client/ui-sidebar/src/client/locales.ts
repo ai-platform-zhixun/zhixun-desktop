@@ -2,6 +2,10 @@
 
 /** Simplified Chinese dictionary (the key-set source of truth). */
 export const zh = {
+  'desktop.skills': '技能',
+  'desktop.office': '文档工作台',
+  'desktop.hr': '人力工作台',
+  'desktop.visual': '数图工作台',
   'panels.unpinTooltip': '从左侧栏取消固定',
   'panels.unpin': '从侧边栏取消固定{name}',
   'session.new': '新会话',
@@ -19,6 +23,10 @@ export type SidebarKey = keyof typeof zh
 
 /** English dictionary, checked complete against the zh key set. */
 export const en = {
+  'desktop.skills': 'Skills',
+  'desktop.office': 'Document workbench',
+  'desktop.hr': 'HR workbench',
+  'desktop.visual': 'Visual workbench',
   'panels.unpinTooltip': 'Unpin from left sidebar',
   'panels.unpin': 'Unpin {name} from sidebar',
   'session.new': 'New Session',
@@ -33,6 +41,10 @@ export const en = {
 
 /** Japanese copy, checked against the English keys. */
 export const ja = {
+  'desktop.skills': 'スキル',
+  'desktop.office': 'ドキュメントワークベンチ',
+  'desktop.hr': '人事ワークベンチ',
+  'desktop.visual': 'データ可視化ワークベンチ',
   'panels.unpinTooltip': '左サイドバーから固定解除',
   'panels.unpin': '{name}をサイドバーから固定解除',
   'session.new': '新規セッション',
@@ -47,6 +59,10 @@ export const ja = {
 
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
+  'desktop.skills': 'Habilidades',
+  'desktop.office': 'Documentos',
+  'desktop.hr': 'Recursos humanos',
+  'desktop.visual': 'Visualización de datos',
   'panels.unpinTooltip': 'Desanclar de la barra lateral izquierda',
   'panels.unpin': 'Desfijar {name} de la barra lateral',
   'session.new': 'Nueva sesión',
@@ -61,6 +77,10 @@ export const es = {
 
 /** French dictionary, checked against the English keys. */
 export const fr = {
+  'desktop.skills': 'Compétences',
+  'desktop.office': 'Documents',
+  'desktop.hr': 'Ressources humaines',
+  'desktop.visual': 'Visualisation de données',
   'panels.unpinTooltip': "Retirer l'épingle de la barre latérale gauche",
   'panels.unpin': 'Désépingler {name} de la barre latérale',
   'session.new': 'Nouvelle séance',
@@ -75,6 +95,10 @@ export const fr = {
 
 /** German dictionary, checked against the English keys. */
 export const de = {
+  'desktop.skills': 'Fähigkeiten',
+  'desktop.office': 'Dokumente',
+  'desktop.hr': 'Personal',
+  'desktop.visual': 'Datenvisualisierung',
   'panels.unpinTooltip': 'Von der linken Seitenleiste lösen',
   'panels.unpin': '{name} von der Seitenleiste lösen',
   'session.new': 'Neue Sitzung',
@@ -89,6 +113,10 @@ export const de = {
 
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
+  'desktop.skills': 'Навыки',
+  'desktop.office': 'Документы',
+  'desktop.hr': 'Кадры',
+  'desktop.visual': 'Визуализация данных',
   'panels.unpinTooltip': 'Открепить от левой боковой панели',
   'panels.unpin': 'Открепить {name} от боковой панели',
   'session.new': 'Новая сессия',
@@ -103,6 +131,10 @@ export const ru = {
 
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
+  'desktop.skills': 'Habilidades',
+  'desktop.office': 'Documentos',
+  'desktop.hr': 'Recursos humanos',
+  'desktop.visual': 'Visualização de dados',
   'panels.unpinTooltip': 'Soltar da barra lateral esquerda',
   'panels.unpin': 'Desafixar {name} da barra lateral',
   'session.new': 'Nova sessão',

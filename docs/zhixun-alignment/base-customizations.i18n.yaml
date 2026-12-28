@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/base-customizations.md
 /base-customizations:
-  en: 2161e8f45ddac304
-  zh: c947de565e1410ca
+  en: ec9ae50373d29812
+  zh: 74bd672080b4ea0b
 /base-customizations/pilot-components:
   en: 1c26fe68a54ba7ff
   zh: db2f5f07169659ea
@@ -27,14 +27,14 @@
   en: b2f214afaa722a5e
   zh: 7f2bb990d8d743c2
 /base-customizations/identity-settings-and-windows:
-  en: 66705f5a3d98a46e
-  zh: 98e43a8e4ed66e52
+  en: 4a10bf3aaf7ce350
+  zh: 4bce8c12631ef28b
 /base-customizations/entry-points-sidebar-and-sessions:
-  en: 962aa7d6cddbaa43
-  zh: 0dc39eaa07005a1b
+  en: cad23f23bd830b29
+  zh: 83ce502c43b8efa0
 /base-customizations/chat-preferences-and-office-scenes:
-  en: f9a3194c97d60131
-  zh: 8c982b31960ccecc
+  en: 45365d83c59ddf6a
+  zh: 625afbbb90464265
 /base-customizations/session-storage-and-previews:
   en: abd3254cfd177aaa
   zh: 7d6ae2f78dd09bde
@@ -57,5 +57,5 @@
   en: 7e9da664680a512a
   zh: 54ee7a5163120c5c
 /base-customizations/web-and-office-service-parameters:
-  en: ba653e9c6bdd9658
-  zh: 0ac42392dd05b6b5
+  en: 423153d7f6d389ea
+  zh: 234aa75d9138e5f3

@@ -162,7 +162,7 @@ async function run(args) {
   const installer = join(env.DSH_DESKTOP_PILOT_DELIVERY_DIR, 'DCE SUPER HARNESS.exe')
   const result = await verifyInstaller(installer, entry, hrManifest)
   await writeFile(join(folder,'people-verified.json'), JSON.stringify(result,null,2)+'\n')
-  console.log('Verified both overviews and nine dimensions:', installer)
+  console.log('Verified organization and employee entries, insights and nine dimensions:', installer)
 }
 
 if (import.meta.main) await run(process.argv.slice(2))

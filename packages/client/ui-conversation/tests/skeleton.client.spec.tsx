@@ -601,6 +601,48 @@ describe('ConversationRoot resident composer', () => {
     expect(seat?.contains(fallback)).toBe(true)
   })
 
+  it('keeps the greeting and live composer on a ready desktop home without the workspace row', () => {
+    const marker = document.createElement('meta')
+    marker.name = 'dsh-desktop-pilot-version'
+    document.head.append(marker)
+    try {
+      const b = mount(sessionSnapshotOf({ blank: true }), [{ ...workspace('one'), sessionIds: [SID] }])
+      expect(b.view.getByRole('textbox')).toBeTruthy()
+      expect(b.view.getByText('探索未至之境')).toBeTruthy()
+      expect(b.slotCalls).toContain('conversation.hero.brand.mark')
+      expect(b.view.queryByRole('button', { name: zh['hero.chooseWorkspace'] })).toBeNull()
+      expect(b.view.queryByRole('group', { name: '办公场景' })).toBeNull()
+      act(() => { b.wiring.setDraft('普通聊天') })
+      expect(b.store.store.getSnapshot().draft).toEqual({ text: '普通聊天', references: [] })
+    } finally {
+      marker.remove()
+    }
+  })
+
+  it('opens the workspace picker from an inert desktop composer and hides it again on dismissal', () => {
+    const marker = document.createElement('meta')
+    marker.name = 'dsh-desktop-pilot-version'
+    document.head.append(marker)
+    try {
+      const b = mount(sessionSnapshotOf({ blank: true }), [], undefined, { summaryBlank: true })
+      const box = b.view.getByRole('textbox')
+      const chip = () => b.view.queryByRole('button', { name: zh['hero.chooseWorkspace'] })
+      expect(chip()).toBeNull()
+      fireEvent.click(box)
+      const picker = b.pickerOwner() as { open: boolean; onClose(): void }
+      expect(picker.open).toBe(true)
+      expect(chip()?.getAttribute('aria-expanded')).toBe('true')
+      act(() => { picker.onClose() })
+      expect(chip()).toBeNull()
+      expect(b.view.getByRole('textbox')).toBe(box)
+      fireEvent.keyDown(box, { key: 'Enter' })
+      expect(chip()?.getAttribute('aria-expanded')).toBe('true')
+      expect(b.sink).not.toHaveBeenCalled()
+    } finally {
+      marker.remove()
+    }
+  })
+
   it('hero phase: keeps sidebar controls accessible while hiding conversation chrome', () => {
     const b = mount(
       sessionSnapshotOf({ blank: true }),

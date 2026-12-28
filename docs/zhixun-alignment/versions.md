@@ -1,5 +1,15 @@
 # Versions, coverage and open discrepancies
 
+P11 · K093 · 2026-12-28. [Visual Workbench home](../../plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md) moves from 1.8.125 to 1.8.126 with the RC2 panel key, projects and chat revisions intact. The change ships in the plugin only. Employee preload and production Web stay unchanged. The table retains the earlier 1.8.124 snapshot.
+
+P15 · F305 · 1.0.41 / 1.0.41-portraits.5 · Shared plugin 7651e3a retains the 1.0.40 knowledge base and nine dimensions. Home now offers two organization selectors. Group insights use a title card and a single toolbar. Desktop remains 0.3.0-rc.2. See [packaging](portrait-pack.md) and [verification](verification.md). Windows development preview only. Plugin 681c6e0 precedes layout fix 7651e3a. Desktop 6f64df312 already recorded the same installer hash. This update aligns P15 package pins and acceptance.
+
+A01 · F138 · 2026-12-28. RC2 [desktop home](desktop-home.md) centers the greeting text independently. Preserve the main-chat mark, container threshold and alignment checks on upgrade. No migration for standalone Web, plugins, host interfaces or user data.
+
+2026-12-28 · A01 A02 A04 A05 P01 · [Desktop Home and plugin navigation](desktop-home.md). The desktop shell changes on DSH 0.3.0-rc.2. Shared plugins 3bacd9b adapt test scripts only. The same archives work. Employee installations are unaffected.
+
+P15 · F305 · HR Profile 1.0.40 and 1.0.40-portraits.5, plugin 92859db, retain the fourteen Feichuang departments from 1.0.39. The desktop development baseline remains 0.3.0-rc.2. See [packaging](portrait-pack.md) and [verification](verification.md). Windows development preview only.
+
 P15 · K199 F305 · [Native portrait chat](portrait-chat.md) · 1.0.2-portraits.5 · a95926b · Removed the local demo label in the composer and calculation details. Responses remain local with no model switch.
 
 P15 · F315 K199 H089 H090 H092 · [Native chat and local demo](portrait-chat.md) · 1.0.1-portraits.5 · 4854d9a · Windows RC2 integrated preview uses a local demo with separate history per subject. No model switch, inference or usage. Unreleased.

@@ -83,7 +83,7 @@ test('studio imports a chart, reuses it in a linked group, and saves the board l
     const go = async () => {
       await page.goto('http://127.0.0.1/studio')
       await page.addScriptTag({content:script})
-      await page.getByRole('heading',{name:'用图看数据'}).waitFor()
+      await page.getByRole('heading',{name:'数图首页'}).waitFor()
     }
     await go()
     const action = (name,scope=page)=>scope.getByRole('button',{name,exact:true})
@@ -141,6 +141,11 @@ test('studio imports a chart, reuses it in a linked group, and saves the board l
     await go()
     const {board} = await verifyStudioFlow(page,{readWork:name=>[...docs.values()].find(doc=>doc.name === name),capture})
     assert.equal(imported,2)
+    await go()
+    const recent = page.locator('.vw-gallery-welcome')
+    await recent.getByRole('searchbox').fill(board.name)
+    await recent.locator(`[data-project-id="${board.id}"]`).click()
+    await action('整体预览').waitFor()
     await go()
     await action('看板',page.locator('.vw-gallery-side-nav')).click()
     await page.getByRole('heading',{name:'人力看板',exact:true}).waitFor()

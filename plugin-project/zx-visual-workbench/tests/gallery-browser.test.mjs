@@ -155,7 +155,13 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     const customTemplate = JSON.parse(await readFile(new URL('../src/host/business-layouts/composition-analysis.json', import.meta.url), 'utf8'))
     customTemplate.id = 'custom-11111111-2222-4333-8444-555555555555'
     customTemplate.name = '销售渠道自定义模板'
-    let projectCards = []
+    let projectCards = [
+      { id: 'old', name: '交付趋势', studioKind: 'chart', updatedAt: '2026-01-01T00:00:00Z' },
+      { id: 'template', name: '内部模板', studioKind: 'board', studioTemplate: true },
+      { id: 'new', name: '月度经营概览', studioKind: 'board', updatedAt: '2026-07-09T00:00:00Z' },
+    ]
+    let receipts = [{ artifactId: 'snapshot', sessionId: 'draft', revisionId: 'rev', title: '会话中的支出分析' }]
+    let failProjects = true
     let customVisible = false
     const templateIds = (await readdir(new URL('../src/assets/templates/', import.meta.url)))
       .filter(file => file.endsWith('.json')).map(file => file.slice(0, -5))
@@ -208,7 +214,10 @@ test('the default workbench gallery manages native chats, drafts and responsive 
         return bytes ? route.fulfill({ body: bytes, contentType: 'image/webp' })
           : route.fulfill({ body: '<svg xmlns="http://www.w3.org/2000/svg" width="384" height="216"/>', contentType: 'image/svg+xml' })
       }
-      if (url.hostname === '127.0.0.1' && url.pathname === '/api/zx-visual-workbench/projects-list') return route.fulfill({ json: { ok: true, projects: projectCards } })
+      if (url.hostname === '127.0.0.1' && url.pathname === '/api/zx-visual-workbench/projects-list') {
+        if (failProjects) return route.fulfill({ json: { ok: false, error: { code: 'network', message: '作品读取失败' } } })
+        return route.fulfill({ json: { ok: true, projects: projectCards } })
+      }
       if (url.hostname === '127.0.0.1' && url.pathname === '/api/zx-visual-workbench/session-artifact-get') {
         const body = route.request().postDataJSON()
         const receipt = recordedRevisions.get(body.revisionId)
@@ -274,7 +283,7 @@ test('the default workbench gallery manages native chats, drafts and responsive 
         if (action === 'gallery-canvas-context' || action === 'gallery-draft-state' || action === 'gallery-draft-target') {
           return route.fulfill({ json: { ok: true } })
         }
-        if (action === 'gallery-workbenches-list') return route.fulfill({ json: { ok: true, artifacts: [] } })
+        if (action === 'gallery-workbenches-list') return route.fulfill({ json: { ok: true, artifacts: receipts } })
         if (action === 'gallery-creation-summary') {
           if (failSummary) {
             failSummary = false
@@ -323,30 +332,44 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     assert.deepEqual(nativeConnections, [], 'The welcome screen waits for a creation choice')
     const viewport = page.viewportSize()
     const welcome = page.locator('.vw-gallery-welcome')
-    for (const [width, colorScheme] of [[520, 'dark'], [1200, 'dark'], [1200, 'light']]) {
+    await welcome.getByRole('alert').waitFor({ timeout: 4000 })
+    failProjects = false
+    await welcome.getByRole('button', { name: '重试' }).click()
+    await welcome.locator('[data-project-id="new"]').waitFor()
+    assert.deepEqual(await welcome.locator('[data-project-id]').evaluateAll(nodes => nodes.map(n => n.dataset.projectId)), ['new', 'old'])
+    const filter = welcome.getByRole('searchbox', { name: '搜索作品名称' })
+    await filter.fill('趋势')
+    assert.equal(await welcome.locator('[data-project-id]').count(), 1)
+    await filter.fill('无匹配')
+    await welcome.getByText('没有匹配的作品').waitFor()
+    await filter.fill('')
+    await welcome.getByRole('button', { name: '会话作品' }).click()
+    await welcome.getByText('会话中的支出分析').waitFor()
+    await welcome.getByRole('button', { name: '最近编辑' }).click()
+    assert.deepEqual(nativeConnections, [], 'Browsing never starts a conversation')
+    for (const [width, colorScheme] of [[360, 'light'], [520, 'dark'], [800, 'light'], [1200, 'dark'], [1200, 'light']]) {
       await page.setViewportSize({ width, height: viewport.height })
       await page.emulateMedia({ colorScheme })
       await page.locator(`.vw-gallery-shell[data-preview-theme="${colorScheme}"]`).waitFor()
       assert.ok(await welcome.evaluate(node => node.scrollWidth <= node.clientWidth + 1))
-      assert.equal(await welcome.getByRole('button').count(), 3)
-      for (const row of ['.vw-welcome-metrics', '.vw-welcome-panels']) {
-        const sizes = await welcome.locator(row).evaluate(node => Array.from(node.children, card => card.getBoundingClientRect().toJSON()))
-        assert.ok(sizes.every(card => Math.abs(card.width - sizes[0].width) < 1 && Math.abs(card.height - sizes[0].height) < 1))
-        if (width === 1200) assert.ok(sizes.every(card => Math.abs(card.top - sizes[0].top) < 1))
-      }
-      const plotInk = await welcome.locator('.vw-welcome-plot-line').evaluate(line => getComputedStyle(line).stroke)
-      assert.equal(plotInk, 'rgb(131, 221, 189)')
-      const intro = await welcome.locator('.vw-welcome-intro').boundingBox()
-      const dashboard = await welcome.locator('.vw-welcome-dashboard').boundingBox()
-      if (width === 1200) {
-        assert.ok(Math.abs(intro.y - dashboard.y) < 1 && Math.abs(intro.height - dashboard.height) < 1)
-        assert.ok(dashboard.width / intro.width > 1.35 && dashboard.width / intro.width < 1.5)
-      } else {
-        assert.ok(Math.abs(dashboard.x - intro.x) < 1 && Math.abs(dashboard.width - intro.width) < 1)
-        assert.ok(dashboard.y >= intro.y + intro.height)
-      }
+      const bar = page.locator('.vw-welcome-bar')
+      assert.ok(await bar.evaluate(node => node.scrollWidth <= node.clientWidth + 1))
+      assert.equal(await page.locator('aside.vw-gallery-sidebar:visible').count(), 0)
+      const cards = await welcome.locator('.vw-welcome-action').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))
+      assert.equal(cards.length, 3)
+      assert.deepEqual(await welcome.locator('svg.vw-welcome-art').evaluateAll(icons => icons.map(icon => icon.dataset.plot)),
+        ['trend', 'linked', 'dashboard'])
+      assert.equal(await welcome.locator('.vw-welcome-action img, .vw-welcome-action svg text').count(), 0)
+      assert.ok(cards.every(card => Math.abs(card.width - cards[0].width) < 1 && Math.abs(card.height - cards[0].height) < 1))
+      if (width >= 520) assert.ok(cards.every(card => Math.abs(card.top - cards[0].top) < 1))
+      const toolbar = await welcome.locator('.vw-welcome-tools').boundingBox()
+      assert.ok(toolbar.y >= cards[2].bottom)
+      assert.ok(Math.abs(toolbar.x - cards[0].x) <= 1)
+      assert.ok(Math.abs(toolbar.x + toolbar.width - cards[2].right) <= 1)
       if (screenshotDir) await page.screenshot({ path: join(screenshotDir, 'welcome-' + width + '-' + colorScheme + '.png') })
     }
+    receipts = []
+    projectCards = []
     await page.getByRole('button', { name: 'AI 草稿与资料', exact: true }).click()
     await page.getByRole('alert').filter({ hasText: '暂时无法恢复会话' }).waitFor()
     assert.deepEqual(nativeConnections, [workspace.id])

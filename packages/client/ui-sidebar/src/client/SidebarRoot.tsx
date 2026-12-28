@@ -169,13 +169,8 @@ export function SidebarRoot({
   const activePanelId = usePanelInfo(info => info.activePanelId)
   const hasEntryActions = useEntryActions(registered => registered)
   const desktopPilot = document.querySelector('meta[name="dsh-desktop-pilot-version"]') !== null
-  const isPinned = (id: string): boolean => desktopPilot
-    ? id === 'dsh-market-pro' || id === 'skills-manager' || id === 'dceh-skills' || id === 'schedules'
-    : id === FIXED_PANEL_ID || !unpinned.includes(id)
+  const isPinned = (id: string): boolean => id === FIXED_PANEL_ID || !unpinned.includes(id)
   const launchers = panels.filter(({ id }) => !hasEntryActions || isPinned(id))
-  if (desktopPilot && hasEntryActions) {
-    launchers.sort((a, b) => Number(a.id === 'schedules') - Number(b.id === 'schedules'))
-  }
   const shortcut = useShortcuts(rows => rows.find(row => row.id === 'sidebar.left.toggle'))
   const newShortcut = useShortcuts(rows => rows.find(row => row.id === 'session.new'))
   // A page whose access snapshot excludes starting a Session offers no New Session affordance.
@@ -409,7 +404,7 @@ export function SidebarRoot({
                   wide={wide}
                   unpinLabel={t('panels.unpin', { name: label })}
                   unpinTooltip={t('panels.unpinTooltip')}
-                  canUnpin={hasEntryActions && !desktopPilot && id !== FIXED_PANEL_ID}
+                  canUnpin={hasEntryActions && id !== FIXED_PANEL_ID}
                   setPinned={setPinned}
                   usePanelInfo={usePanelInfo}
                   selectPanel={selectPanel}
@@ -417,7 +412,7 @@ export function SidebarRoot({
                   renderFactorySlot={renderFactorySlot}
                 />
               ))}
-              {hasEntryActions && (!desktopPilot || launchers.length < panels.length) && (
+              {hasEntryActions && (
                 <PanelMoreMenu
                   wide={wide}
                   label={t('panels.more')}
@@ -447,9 +442,9 @@ export function SidebarRoot({
 
       {/* Footer actions stack above Settings in both sidebar widths. */}
       <div className={css.footArea}>
-        <div className={css.footerActions}>
+        {!desktopPilot && <div className={css.footerActions}>
           {renderSlot('sidebar.footer.action', { wide })}
-        </div>
+        </div>}
         <div className={css.settingsArea}>
           {renderSlot('sidebar.settings', { wide })}
         </div>

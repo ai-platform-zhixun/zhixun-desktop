@@ -15,6 +15,18 @@ export interface WorkbenchHistory {
   open(key: string): Promise<void>
 }
 
+/** The visual plugin reserves these IDs for native gallery and per-project conversations. */
+export function visualSession(id: string): boolean {
+  return id.startsWith('session-vw-')
+}
+
+/** Use plugin-owned storage paths and IDs. Display titles can also belong to an ordinary chat. */
+export function isWorkbenchWorkspace(workspace: WorkspaceView): boolean {
+  const path = workspace.path.replaceAll('\\', '/').replace(/\/+$/, '')
+  return /\/(?:zx-office|zx-visual-workbench\/(?:gallery-workspace|project-conversations\/[^/]+))\/workspace$/i.test(path)
+    || workspace.sessionIds.some(visualSession)
+}
+
 /** Project only the sidebar. Keep the original search, archive and manual order snapshots intact. */
 export function historyRows(list: SessionListState, workspaces: readonly WorkspaceView[], hidden?: ReadonlySet<string>) {
   if (!hidden?.size) return { list, workspaces }

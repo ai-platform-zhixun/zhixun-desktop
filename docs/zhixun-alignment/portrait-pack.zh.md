@@ -1,5 +1,17 @@
 # P15 · Windows 九维画像打包
 
+P15 · K198 F305 · 1.0.41。先用插件 7651e3a 生成标准包和本机头像包。`scripts/zhixun-hr-preview.json` 固定版本和摘要。`scripts/package-windows-preview.mjs` 检查 16 项界面名称与 21 份技能文件，组织结构图、左侧导航、集团标题取代组织名录、集团趋势和本月关注。`node --test scripts/zhixun-alignment/tests/package-windows-preview.spec.ts` 复核拒收旧包和缺项。综合候选通过后再更新默认程序并执行 `--accept`。
+
+P15 · K198 F305 · 1.0.40 · 插件 92859db。先离线构建基础包和本机专用头像包，再由 `scripts/zhixun-hr-preview.json` 固定两包及前后端 SHA-256。`scripts/package-windows-preview.mjs` 继续核对 21 份技能文件，在原 12 个标题上增加人力知识库、组织名录、集团趋势、本月关注。`node --test scripts/zhixun-alignment/tests/package-windows-preview.spec.ts` 覆盖两包的 16 个标题、缺项和摘要变化。预览独立目录验收后再更新默认程序并执行 `--accept`。此次改版不新增插件依赖。
+
+K201 · 5353f83 · 1.0.39。K197 K200 H091 F305。scripts/reorganize-feichuang.py 将飞创 402 人归入 14 个直属部门。runtime/profile_queries.py 按首次入集团日期计新人，src/scope-insights.ts 显示智能产品部 20 人中 10 人为新人。 升级配套 FC14 批次，保留旧库及个人标签库。按批次隔离结果，内部调动不重置入职日期。 K201 · 插件 6688a94 的 tests/feichuang_test.py、portrait_source_test.py、profile_coverage_test.py 和 260 项测试通过。Windows RC2 integrated-rCvJyv 及快捷方式核对部门人数、50% 新人和员工归属。 仅本机开发预览，未发布。Linux 生产待验收。
+
+P15 · K198 F305 · 1.0.38。先离线构建公共插件 302aef8 的普通包和本地头像包，再由 scripts/zhixun-hr-preview.json 固定两份归档与前后端摘要，保留 21 份技能文件。scripts/package-windows-preview.mjs 核对组织画像、员工画像、智询洞察和九维，不再要求两项旧概览。c3f0c37 只补验收脚本和开发说明。HR_LAYOUT=leadership 分别验两个包，头像文件和演示库留在本机。
+
+K201 · aa75450 · 1.0.37 的 src/demo-rules.ts 通过 managedPortraitKeys 只将 21 条可复用画像摘录与 15 项基础规则加入预置目录。总览、管理和引用共 36 项，员工 20 项、组织 16 项。81 条描述仅供画像追溯。 升级保留画像历史别名和规则依赖。年龄结构按本组织原文占比取值，净增保留人数。 K201 · node --test tests/portrait-tags.test.mjs 核对九维数量、前台证据和阈值。断网 Edge 检查三处目录，独立插件核对默认 36 项。 Windows RC2 开发包。仅预置目录收录范围调整，用户复制和新建的标签继续可用，未发布。
+
+K201 · 5057ff1 · 103fbe1 · 1.0.36 的 Workbench.tsx 直接加载 AnalysisDemo.tsx，点击 AI 分析引擎即显示标签总览。取消离开保留现场，确认返回清除本次操作。 升级沿用单入口，移除旧工作区及返回工作区按钮。保留原双库和预览数据。 HR_LAYOUT=engine 运行 scripts/portrait-electron.mjs，复验五项导航、117 张标签卡及返回重进。 P15 F305 · 桌面快捷方式菜单 1 实测直达新版总览。Windows RC2 综合候选实测差旅和财务字段复用、四步创建、执行任务、生成两条组织洞察及回查依据。仅本机会话，未发布。 成品 SHA-256 df44d34965e5dd96077006936291f151ad1848820326ef560f85f84b76032852
+
 1.0.36 · 33ba119 · scripts/zhixun-hr-preview.json 绑定普通包与头像包。升级时运行 node --test tests/review-traits.test.mjs，核对有效分组、评分门槛、建议与否定、标签及追问。HR_LAYOUT=profile-height 运行 scripts/profile-height-check.mjs 复验员工、组织的标签分行和依据。
 
 1.0.35 · 5f4ab73 · 升级时核验 scripts/zhixun-hr-preview.json 两个归档。node --test tests/demo-playback.test.mjs tests/rotation.test.mjs 校验回复和下钻时长及停止。HR_LAYOUT=profile-height 通过 scripts/question-toggle-check.mjs 记录组织洞察和员工维度从发送到首段及完成的耗时。

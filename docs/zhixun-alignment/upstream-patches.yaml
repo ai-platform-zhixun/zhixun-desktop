@@ -1,9 +1,10 @@
 - id: A01
   upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
-  reason: 启动与智询品牌。员工首次进入时能辨认企业客户端并看到验证进度。Windows 欢迎窗读取员工验证状态，图标、深浅标识、卸载插图与主界面品牌分别装配
+  reason: 启动与智询品牌。员工首次进入时能辨认企业客户端并看到验证进度。Windows 欢迎窗读取员工验证状态，图标、深浅标识、卸载插图与主界面品牌分别装配。主聊天欢迎区保留智询头像和“让我们一起拥抱智能时代”。常用窗口显示 44 像素头像和 26 像素标题。欢迎语与输入框中线对齐，标题区不足 400 CSS 像素时头像居中移至上方
   upstreamIssue: 智询本地需求 A01，未提交上游
   removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。首次启动、错误凭据和重新验证后检查窗口状态，失败留在可重试入口
   tests:
+    - apps/web/tests/zhixun-pilot.e2e.ts
     - apps/desktop/tests/welcome-host.spec.ts
     - apps/desktop/tests/welcome-renderer.client.spec.tsx
     - apps/desktop/tests/welcome-startup.spec.ts
@@ -38,10 +39,13 @@
     - packages/client/ui-brand-official/tests/browser-plugin.client.spec.tsx
 - id: A02
   upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
-  reason: 外壳和入口。在窄窗、不同主题和字号下仍能到达常用入口。调整布局服务、入口菜单、字体与快捷键展示，设置行共用偏好控件。P15 直达主面板收起侧栏
+  reason: 外壳、字号与插件入口。F154–F157 根据已注册的 main 筛选原生侧栏。P15 沿用主面板收起规则。HeroShell.module.css 的 desktop-greeting 容器只为 A01 F138 主聊天品牌标识启用对称列或窄窗上下排列。
   upstreamIssue: 智询本地需求 A02，未提交上游
-  removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。切换深浅色及字号、缩窄后再放宽，验证设置仍可操作且原状态保留
+  removalCondition: 上游支持按面板键控制顺序、统一标签和排除抽屉后退出。验证深浅主题、宽窄、安装和卸载，普通版固定偏好不变。上游能单独居中文字并让窄窗头像上移时，移除 F138 布局规则并复验输入框中线。
   tests:
+    - packages/client/ui-sidebar/tests/panel-list.client.spec.tsx
+    - apps/web/tests/zhixun-pilot.e2e.ts
+    - packages/client/ui-sidebar/tests/sidebar-styles.client.spec.ts
     - packages/client/ui-entry-customization/tests/menu.client.spec.tsx
     - packages/client/ui-layout/tests/app-frame.client.spec.tsx
     - packages/client/ui-layout/tests/layout-store.client.spec.ts
@@ -53,6 +57,10 @@
     - packages/client/ui-theme/tests/settings-store.client.spec.ts
     - packages/client/ui-theme/tests/theme.client.spec.ts
   paths:
+    - packages/client/ui-sidebar/src/client/desktop-panels.tsx
+    - packages/client/ui-sidebar/src/client/index.ts
+    - packages/client/ui-sidebar/src/client/locales.ts
+    - packages/client/ui-sidebar/tests/sidebar-styles.client.spec.ts
     - packages/client/ui-entry-customization/README.i18n.yaml
     - packages/client/ui-entry-customization/README.md
     - packages/client/ui-entry-customization/README.zh.md
@@ -114,15 +122,18 @@
     - packages/client/ui-chat/tests/running-status.client.spec.tsx
 - id: A04
   upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
-  reason: 首问和办公场景。从办公任务进入同一输入框且保留手写内容。输入框和首页接入创作文档、研读资料、分析数据、制作 PPT、整理会议。场景选择关联技能，附件正文不应触发场景
+  reason: 智询主页面保留品牌欢迎区和输入框，移除常驻目录选择和五项场景，保留手写、附件与旧场景编码。
   upstreamIssue: 智询本地需求 A04，未提交上游
-  removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。逐一选择场景并取消，检查草稿和回车行为。引用相同字样不应自动选技能
+  removalCondition: 上游可配置品牌欢迎区与对话框后退出。复验无场景文本注入，工作区缺失时可从输入框恢复。
   tests:
+    - packages/client/ui-conversation/tests/skeleton.client.spec.tsx
+    - apps/web/tests/zhixun-pilot.e2e.ts
     - packages/client/ui-theme/tests/focus-ring-styles.client.spec.ts
     - packages/client/ui-theme/tests/radius-styles.client.spec.ts
     - packages/client/ui-theme/tests/hover-styles.client.spec.ts
     - packages/client/ui-conversation/tests/input-bar.client.spec.tsx
   paths:
+    - packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx
     - packages/client/ui-conversation/src/client/apply.ts
     - packages/client/ui-conversation/src/client/contract/input.ts
     - packages/client/ui-conversation/src/client/contract/slots.ts
@@ -135,7 +146,7 @@
     - packages/client/ui-conversation/tests/input-bar.client.spec.tsx
 - id: P15
   upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
-  reason: F315、H092 通过 conversation.scoped 和 conversation.chat.scoped-turn 复用编辑器与消息，K199 保留单对象范围，默认关闭模型，拟真开发可选真实流。与 A04 共用 apply.ts、contract/slots.ts 和 InputBar.tsx。
+  reason: 与 A03 共用的 ui-chat 注册和插槽路径统一登记在 A03。F315、H092 通过 conversation.scoped 和 conversation.chat.scoped-turn 复用编辑器与消息，K199 保留单对象范围，默认关闭模型，拟真开发可选真实流。与 A04 共用 apply.ts、contract/slots.ts 和 InputBar.tsx。
   upstreamIssue: 智询本地画像专用会话，未提交上游
   removalCondition: 上游提供独立受控编辑器与消息后，复测过程栏、思考、真实流、用量、停止、独立回退及默认模型禁用后替换。
   tests:
@@ -144,7 +155,6 @@
     - packages/client/ui-conversation/tests/skeleton.client.spec.tsx
   paths:
     - packages/client/ui-conversation/src/client/skeleton/ScopedDraft.tsx
-    - packages/client/ui-chat/src/client/apply.ts
     - packages/client/ui-chat/src/client/chat/ReasoningRow.tsx
     - packages/client/ui-chat/src/client/chat/ScopedTurn.tsx
     - packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx
@@ -154,9 +164,10 @@
     - packages/llm/token-meter/src/client.ts
     - packages/llm/token-meter/src/turn-usage.ts
     - packages/client/ui-chat/src/client/chat/register-node-renderers.ts
-    - packages/client/ui-chat/src/client/contract/slots.ts
     - packages/client/ui-chat/tests/scoped-turn.client.spec.tsx
     - packages/client/ui-chat/tests/scoped-electron.mjs
+    - packages/client/ui-chat/tests/image-labels.client.spec.tsx
+    - packages/client/ui-chat/tests/reasoning-component-fixture.tsx
     - packages/client/ui-chat/tests/reasoning-render-fixture.tsx
     - packages/client/ui-conversation/src/client/skeleton/ComposerGlyph.tsx
     - packages/client/ui-conversation/src/client/skeleton/ScopedConversation.tsx
@@ -164,10 +175,11 @@
     - packages/client/ui-conversation/tests/skeleton.client.spec.tsx
 - id: A05
   upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
-  reason: 工作区和历史入口。普通对话与工作台专属会话按归属展示。工作区服务登记工作台历史提供方，主聊列表过滤工作台会话，搜索命中可用独立文件标识；默认目录兼容旧命名
+  reason: 平铺普通会话，自动选择避开数图和文档工作区，保留旧默认目录、档案及文件搜索。
   upstreamIssue: 智询本地需求 A05，未提交上游
-  removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。按文件名和内容查找，核对回访归属。原件不存在时不打开另一文件，卸载后释放历史提供方
+  removalCondition: 上游支持业务归属过滤后复测两种启动偏好、文档回访、原始数据和旧分组偏好再退出。
   tests:
+    - packages/client/ui-workspace/tests/browser-styles.client.spec.ts
     - packages/api/workspace-controller/tests/default-directory.host.spec.ts
     - packages/api/workspace-controller/tests/workspace-controller.host.spec.ts
     - packages/client/ui-sidebar/tests/panel-list.client.spec.tsx
@@ -184,6 +196,7 @@
     - packages/client/ui-workspace/tests/workspaces-service.client.spec.ts
     - packages/workspace/workspace/tests/workspace.spec.ts
   paths:
+    - packages/client/ui-workspace/tests/browser-styles.client.spec.ts
     - apps/desktop/src/project-manager.ts
     - packages/api/workspace-controller/README.i18n.yaml
     - packages/api/workspace-controller/README.md

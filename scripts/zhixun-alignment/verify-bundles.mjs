@@ -36,7 +36,8 @@ if (alone !== undefined) {
   assert(['zx-office', 'zx-governance', 'zx-data-workbench', 'zx-visual-workbench', 'zx-code-workbench', 'zx-hr-profile'].includes(alone), 'Unknown workbench')
   assert(selected.some(plugin => plugin.name === alone), 'Choose a manifest containing ' + alone)
 }
-const keep = new Set([alone, 'zhixun_sidebar', 'dsh-worktable'])
+const keep = new Set([alone, 'zhixun_sidebar'])
+if (alone && !['zx-office', 'zx-hr-profile', 'zx-visual-workbench'].includes(alone)) keep.add('dsh-worktable')
 const plugins = alone ? selected.filter(plugin => keep.has(plugin.name)) : selected
 if (alone) assert.deepEqual(new Set(plugins.map(plugin => plugin.name)), keep, 'Incomplete standalone manifest')
 function standaloneAsset(owner, manifest) {

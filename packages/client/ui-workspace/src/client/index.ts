@@ -185,7 +185,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   const startupSession = createStartupSessionStore(defaultStartupSession(pilot))
   const uiWorkspace = new UiWorkspaceService(
     ctx, ctx.remote.directoryPicker, workspaces, sessions, viewInstance.actions, notify, config.recentViewLimit,
-    () => startupSession.getSnapshot(),
+    () => startupSession.getSnapshot(), pilot,
   )
   ctx.slots.provideRoot({
     hooks: { workspaces: workspaces.list },

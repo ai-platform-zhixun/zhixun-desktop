@@ -1,5 +1,7 @@
 # Web 与桌面端版本基线
 
+P11 · K093 · [数图首页](../../plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md) · 2026-12-28。Windows RC2 基于 5ae879851，数图 1.8.126。Web 本机 fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，官方树 9b84a48b。沿用已有宿主面板接口，Web 与 Linux 生产环境未变更。
+
 P15 · K200 · [智询洞察独立页及九维](portrait-insight.zh.md) · 0.1.48，Windows RC2 基于 main d26a8ffeb，公共插件 27408ab。Web 本机 fb22d56、origin/release-0.0.1 c9d271c。Windows 桌面开发演示，Web 与 Linux 生产环境待验收。
 
 C02 · [OpenCode Go 开发预览](opencode-go.zh.md) · Windows RC2 981d50689，Web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，官方树 9b84a48b。仅桌面开发目录启用，Web 与 Linux 不变。

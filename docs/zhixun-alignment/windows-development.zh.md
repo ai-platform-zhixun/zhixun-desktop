@@ -1,5 +1,17 @@
 # Windows 桌面综合预览
 
+P15 · F305 · 1.0.41-portraits.5 · 插件 7651e3a，候选 integrated-WNWx5l。Windows RC2 综合验收及默认菜单 1 启动通过，已签收。核对八个插件、智询标识、办公四个首页、Word 首页无聊天框、组织图与导航、集团标题、九维和返回主会话。默认程序 SHA-256 958aee9dbb4a016efaf9fba81b9d68ba33e1b8cd181c141318c02be1d006a87d。预览数据原位保留，正式发布另验。
+
+P15 · F305 · 1.0.40-portraits.5。插件 92859db 先出双包，桌面 RC2 从 de9ec79f6 更新清单，独立综合候选 integrated-vClp95 与默认入口 SHA-256 均为 `ac61316791d94868a9554a2ab68192250d5c7c73ebca54423d3b60e574698c06`。验证八个插件、21 份技能文件、16 个标题、智询标识、文字首页无聊天框和退役包禁装，退出释放后替换默认包。执行 --accept 并用 preview.cmd --menu 选 1 复核进程版本。保留 1.0.39 回退包，未清空用户数据，未发布。构建使用本机 Node 24.22.2，低于声明的 24.22.3 下限。
+
+K201 · 5353f83 · 1.0.39。K197 K200 H091 F305。scripts/reorganize-feichuang.py 将飞创 402 人归入 14 个直属部门。runtime/profile_queries.py 按首次入集团日期计新人，src/scope-insights.ts 显示智能产品部 20 人中 10 人为新人。 升级配套 FC14 批次，保留旧库及个人标签库。按批次隔离结果，内部调动不重置入职日期。 K201 · 插件 6688a94 的 tests/feichuang_test.py、portrait_source_test.py、profile_coverage_test.py 和 260 项测试通过。Windows RC2 integrated-rCvJyv 及快捷方式核对部门人数、50% 新人和员工归属。 仅本机开发预览，未发布。Linux 生产待验收。
+
+P15 · F305 · 1.0.38-portraits.5。302aef8 先生成两个插件包，回归脚本 c3f0c37。Windows RC2 综合候选 integrated-2iOPY9 与默认预览程序 SHA-256 均为 `315c2145d2a297971fb3a522a6680c49fd59645c1ac635c3437e73ddb0be2b11`。核对 8 项插件、办公面板摘要、四标题、智询标识、退役包禁装和人力资源摘要。隔离运行验证办公首页、表格、演示、文字无聊天框及画像九维，正常退出并释放临时目录后更新默认包并执行 --accept。保留原快捷方式、数据和 1.0.37 回退包。未发布。 又按 preview.cmd --menu 选 1 启动，核对运行进程内的画像版本、品牌和资源，正常退出后临时目录已释放。
+
+K201 · aa75450 · 1.0.37 的 src/demo-rules.ts 通过 managedPortraitKeys 只将 21 条可复用画像摘录与 15 项基础规则加入预置目录。总览、管理和引用共 36 项，员工 20 项、组织 16 项。81 条描述仅供画像追溯。 升级保留画像历史别名和规则依赖。年龄结构按本组织原文占比取值，净增保留人数。 K201 · node --test tests/portrait-tags.test.mjs 核对九维数量、前台证据和阈值。断网 Edge 检查三处目录，独立插件核对默认 36 项。 Windows RC2 开发包。仅预置目录收录范围调整，用户复制和新建的标签继续可用，未发布。
+
+K201 · 5057ff1 · 103fbe1 · 1.0.36 的 Workbench.tsx 直接加载 AnalysisDemo.tsx，点击 AI 分析引擎即显示标签总览。取消离开保留现场，确认返回清除本次操作。 升级沿用单入口，移除旧工作区及返回工作区按钮。保留原双库和预览数据。 HR_LAYOUT=engine 运行 scripts/portrait-electron.mjs，复验五项导航、117 张标签卡及返回重进。 P15 F305 · 桌面快捷方式菜单 1 实测直达新版总览。Windows RC2 综合候选实测差旅和财务字段复用、四步创建、执行任务、生成两条组织洞察及回查依据。仅本机会话，未发布。
+
 P15 · K197 K199 K200 K201 F305 · [员工 360 特点与标签分行](portrait-insight.zh.md) · 2026-12-28。源码 33ba119，scripts/zhixun-hr-preview.json 固定两包。RC2 综合候选 integrated-jOVc5Z，1.0.36-portraits.5，默认程序 SHA-256 `df44d34965e5dd96077006936291f151ad1848820326ef560f85f84b76032852`。组织和员工按特点、关注分行，仅一类时不留空行。独立插件和头像包实测标签点开可查评分与反馈，抽查 3 人，另验 920 像素窄窗。插件 256 项、预览 36 项、启动及工作区 345 项通过。成品核对两类画像、九个维度、八个预装插件和文件摘要。候选交互检查因已有预览运行而未启动，按用户要求直接更新默认程序，未继续整机回归或签发整机验收回执。本次更改在插件内，底座、H088 至 H092、权限和用户数据不变。Windows 开发预览，未发布。Web 和 Linux 生产待验。
 
 P15 · K199 K200 F305 · [左侧对话回复节奏](portrait-chat.zh.md) · 2026-12-28。插件源码 5f4ab73，scripts/zhixun-hr-preview.json 固定 1.0.35 两包。综合预览 integrated-KsK7se，1.0.35-portraits.5，SHA-256 `ef4d925fa8b73dd066dd027da4656bdb5eab41073ff0fdd2fecc4d580edd861b`。左侧本地回答约 1 秒开始逐段显示，按字数和标点安排输出，目标总时长 1.65 至 4.5 秒。画布和下钻保持原速。独立包、Windows 候选和默认预览实测组织洞察、员工维度发问、停止、收起重开和新建对话，抽测一名员工。插件 252 项、预览 36 项、启动及工作区 345 项通过。复核办公入口、P05 禁装、启动偏好和回执。仅改插件本地计时和测试，底座、H088 至 H092、数据和权限均未改变。旧版台账摘要和编号上限不同，保留旧工程。Windows 开发预览，未发布，Web 和 Linux 生产待验。
@@ -176,6 +188,8 @@ pnpm.cmd run package:desktop:win:x64:pilot
 
 F304 / F305 · [P15 · 九维画像打包](portrait-pack.zh.md) · 根目录 Windows pilot 默认装配九维画像。0.1.48 包含 [K200 独立页跨维度总结与依据下钻](portrait-insight.zh.md)，刷新预览构建输入及头像包校验值，保留原技能文件校验。Windows 拟真机另行校验 H091 的 hr-studio-044.py。0.1.48 使用综合 Windows 预览候选，按固定演示的三部门和三员工核对大画布、内部参照与维度依据。
 
-核对安装包里的八个插件与清单一致，检查文档工作台面板摘要、智询图标和四个页面标题。用隔离数据跳过登录，进入文字、表格和演示首页。Word 首页保留模板搜索和文件入口，不能出现聊天输入框或自行弹窗。验证人力画像可从抽屉打开。重启核对启动页选项，退出后确认临时目录释放。保留旧包和用户数据，仅以实测摘要相同的程序替换快捷方式读取的文件。如其他任务已更新默认程序，先核对新文件，避免覆盖并行改动。
+核对安装包里的八个插件与清单一致，检查文档工作台面板摘要、智询图标和四个页面标题。用隔离数据跳过登录，进入文字、表格和演示首页。Word 首页保留模板搜索和文件入口，不能出现聊天输入框或自行弹窗。按[桌面首页](desktop-home.zh.md)核对原智询头像和欢迎语。技能直达技能页，文档、人力、数图各有一个侧栏入口，进入收起侧栏，返回恢复。手动展开时当前项保持选中。抽屉只供旧包复验。重启核对启动页选项，退出后确认临时目录释放。保留旧包和用户数据，仅以实测摘要相同的程序替换快捷方式读取的文件。如其他任务已更新默认程序，先核对新文件，避免覆盖并行改动。
 
 回归命令为 `node --test apps/desktop/tests/desktop-pilot.node.test.mjs scripts/zhixun-alignment/tests/development-preview.spec.ts`。两项变更均在构建侧，不增加插件权限、宿主接口或工作台运行时依赖。
+
+P11 · K093 · [数图首页](../../plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md)。装配时核对 zx-visual-workbench 1.8.126 的客户端摘要。隔离启动后比对文档与数图三张卡片的位置和尺寸，核对趋势线、联动柱线、仪表看板三种不同图形，搜索并返回智询。使用 ZX_VISUAL_DESKTOP_INSTALLER 和 ZX_VISUAL_DESKTOP_EXPECTED_SHA256 指向同一候选，在插件目录执行 node tests/desktop-session.e2e.mjs --studio 及 --gallery，验证重启续编及会话作品。
