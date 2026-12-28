@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+P15 · K197 K200 · 428ba83 · [Work insights show one decision and recommendation before supporting records.](portrait-insight.md)
+
 P15 · F305 K197 K199 K200 K201 · 1.0.78 · d08ac36 / e1b3c39 · [Department insights show four figures, analysis, advice and detail links.](portrait-insight.md)
 
 P15 · F305 K197 K199 K200 K201 · 1.0.77 · 373242c / 1b3f9e3 · [Direct-child cards add three staffing links, workload benchmarks, acceptance conditions and applied plans.](portrait-insight.md)
