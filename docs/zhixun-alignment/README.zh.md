@@ -8,7 +8,7 @@ P15 · [本地文件 0.1.49](portrait-local-data.zh.md)
 
 C02 · F054 · F306–F314 · H008–H009　[OpenCode Go 开发预览](opencode-go.zh.md)　默认保留 MiMo，聊天与工作台可选择 DeepSeek V4.1 Flash。
 
-P15 · K200 · [智询洞察独立页](portrait-insight.zh.md) · 0.1.48 · 27408ab
+P15 · K197 K200 · [组织画像三卡与直属组织对比](portrait-insight.zh.md) · 1.0.44 · 36e33c4
 
 P15 · K199 F305 · [原生画像会话](portrait-chat.zh.md) · 1.0.2-portraits.5 · a95926b · 取消输入区与计算依据的“本地演示”字样。继续本地回答，无模型开关。
 
@@ -40,7 +40,7 @@ P15 · [分层画像与固定快照](portrait-036.zh.md) · 0.1.36 · 7fa1391
 
 [人力画像 0.1.30 九维解读](portrait-030.zh.md) · 公共插件 57e176e，Windows 独立候选，未替换默认预览。
 
-F304 / F305 · [P15 · 九维画像打包](portrait-pack.zh.md) · 根目录 Windows pilot 默认装配九维画像，正式预装不变。
+F304 / F305 · [P15 · 人力画像打包](portrait-pack.zh.md) · Windows 开发预览覆盖组织四维、员工七维，正式预装不变。
 
 [P15 人力画像工作台](plugin-capabilities.zh.md)已进入 Windows RC2 综合预览。
 

@@ -19,6 +19,14 @@ if not exist "%server_root%\." if exist "%~dp0.git" if not exist "%~dp0.git\HEAD
 if not defined ZX_CODE_WORKBENCH_REPO if exist "%server_root%\src\server.ts" for %%I in ("%server_root%") do set "ZX_CODE_WORKBENCH_REPO=%%~fI"
 
 rem The development database pair stays beside the shared plugin source.
+rem Prefer the complete 1.0.44 monthly simulation only for automatic local resolution.
+if not defined ZHIXUN_HR_DATA_DIR if not defined ZHIXUN_HR_PYTHON for %%I in ("%server_root%\..\zhixun-plugin\plugins\zx-hr-profile\data") do (
+  if exist "%%~fI\monthly\engine\hr-data.duckdb" if exist "%%~fI\monthly\engine\hr-profile.duckdb" if exist "%%~fI\python\Scripts\python.exe" (
+    set "ZHIXUN_HR_PREVIEW_FALLBACK=1"
+    set "ZHIXUN_HR_DATA_DIR=%%~fI\monthly"
+    set "ZHIXUN_HR_PYTHON=%%~fI\python\Scripts\python.exe"
+  )
+)
 if not defined ZHIXUN_HR_DATA_DIR if not defined ZHIXUN_HR_PYTHON set "ZHIXUN_HR_PREVIEW_FALLBACK=1"
 if not defined ZHIXUN_HR_DATA_DIR for %%I in ("%server_root%\..\zhixun-plugin\plugins\zx-hr-profile\data") do (
   if exist "%%~fI\engine\hr-data.duckdb" if exist "%%~fI\engine\hr-profile.duckdb" set "ZHIXUN_HR_DATA_DIR=%%~fI"

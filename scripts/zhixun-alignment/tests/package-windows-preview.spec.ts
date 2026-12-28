@@ -18,14 +18,18 @@ void test('custom manifests stay isolated, incomplete delivery settings fail clo
   assert.throws(() => mode({DSH_DESKTOP_PLUGINS_MANIFEST:''}))
 })
 
-void test('both HR pins cover all nine dimensions, the chart and navigator, group title, knowledge base and roster, standalone insights and all interpretation resources', async () => {
+void test('approved HR packages cover eleven dimensions and keep the old photo roster out of V2', async () => {
   const { validate, pins } = await import('../../package-windows-preview.mjs')
-  assert.equal(pins.views.length, 16)
-  assert.equal(new Set(pins.views).size, 16)
+  assert.equal(pins.views.length, 18)
+  assert.equal(new Set(pins.views).size, 18)
+  for (const label of ['组织结构','人员配置','组织能力','工时投入','基本信息','关键历练','能力素质','性格特点','成就信息','工作投入','敬业度'])
+    assert.ok(pins.views.includes(label))
+  assert.equal(pins.basic.version,'1.0.44')
+  assert.equal(pins.portraits,undefined)
   for (const label of ['组织画像','员工画像','智询洞察','人力知识库','组织结构图','左侧导航','大连商品交易所集团画像']) assert.ok(pins.views.includes(label))
   assert.ok(pins.views.every(label=>!/概览|全部信息/.test(label)))
   assert.equal(Object.keys(pins.skills).length, 21)
-  for (const entry of [pins.basic, pins.portraits]) {
+  for (const entry of [pins.basic, pins.portraits].filter(Boolean)) {
     assert.doesNotThrow(() => validate(entry, {...pins.skills, ...entry.files}, pins.views))
     assert.throws(() => validate(entry, {...pins.skills, ...entry.files}, pins.views.slice(1)))
     assert.throws(() => validate(entry, {...pins.skills, ...entry.files, 'dist/client.js':'stale'}, pins.views))
@@ -42,10 +46,12 @@ void test('a stale archive with an approved version cannot be passed through or 
     mkdirSync(join(project, 'release'), {recursive:true})
     writeFileSync(join(project, 'package.json'), JSON.stringify({name,version:pins.basic.version}))
     await assert.rejects(stagePeople(project, join(root, 'missing')), /Missing HR archive/)
-    for (const pin of [pins.basic, pins.portraits]) {
+    for (const pin of [pins.basic, pins.portraits].filter(Boolean)) {
       writeFileSync(join(project, 'release', name+'-'+pin.version+'.tgz'), 'older payload')
       await assert.rejects(stagePeople(project, join(root, pin.version)), /HR archive changed/)
     }
+    writeFileSync(join(project,'package.json'),JSON.stringify({name,version:'1.0.41-portraits.5'}))
+    await assert.rejects(stagePeople(project,join(root,'old-photos')),/Review HR pins/)
   } finally {
     rmSync(root, {recursive:true,force:true})
   }

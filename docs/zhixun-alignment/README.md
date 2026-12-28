@@ -8,7 +8,7 @@ P15 · [Local files 0.1.49](portrait-local-data.md)
 
 C02 · F054 · F306–F314 · H008–H009　[OpenCode Go development preview](opencode-go.md)　MiMo remains the default. Chat and workbenches can select DeepSeek V4.1 Flash.
 
-P15 · K200 · [Standalone insights](portrait-insight.md) · 0.1.48 · 27408ab
+P15 · K197 K200 · [Organization profiles and direct unit comparisons](portrait-insight.md) · 1.0.44 · 36e33c4
 
 P15 · K199 F305 · [Native portrait chat](portrait-chat.md) · 1.0.2-portraits.5 · a95926b · Removed the local demo label in the composer and calculation details. Responses remain local with no model switch.
 
@@ -40,7 +40,7 @@ P15 · [Layered profiles and fixed snapshots](portrait-036.md) · 0.1.36 · 7fa1
 
 [People Insights 0.1.30 readings](portrait-030.md) · Shared plugin 57e176e, standalone Windows candidate. Default preview unchanged.
 
-F304 / F305 · [P15 · HR packaging](portrait-pack.md) · The root Windows pilot includes all nine dimensions. Employee preinstallation stays unchanged.
+F304 / F305 · [P15 · HR packaging](portrait-pack.md) · Windows preview covers four organization and seven employee dimensions. Employee preinstallation stays unchanged.
 
 [P15 People Insights](plugin-capabilities.md) is included in the combined Windows RC2 preview.
 

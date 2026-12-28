@@ -1,4 +1,12 @@
-# P15 · Windows 九维画像打包
+# P15 · Windows 人力画像打包
+
+P15 · 1.0.44 · [分层画像](portrait-insight.zh.md) · F296 F304 F305 K197 K198 K200 H089 H091
+
+插件 ad3fa58（1.0.43）先完成 integrated-nJehub 整机复验，上一默认包 integrated-0854MO 已签收。随后同步 36e33c4（1.0.44）及 scripts/zhixun-hr-preview.json。保留 1.0.43 的 V2 单包校验，标准包 SHA-256 为 ac04c17f361be82d9bf59ed50e5288fdb5efac57f8e44a2080373cea5e7977b2。装配检查 18 个名称、21 份技能和客户端及服务端文件摘要。旧头像包不参与选择。独立插件不依赖办公和数图。正式预装未修改。
+
+在桌面根目录运行 pnpm run package:desktop:win:x64:pilot。综合候选 integrated-zaBpvW 不内置演示库和 Python。未显式设置 ZHIXUN_HR_DATA_DIR 及 ZHIXUN_HR_PYTHON，且本机 data/monthly/engine 双库与 data/python/Scripts/python.exe 齐备时，preview.cmd 优先选该月报。缺件继续原逻辑。数据与解释器不上 Git。本机原库和历史目录保持独立，不清理 local-data。打包内置数据的单独模式未改为默认。
+
+P15 · 1.0.44 · 36e33c4。266 项测试，70 个组织、1,532 名员工逐一读取。组织层级、月报与三卡切换在 Windows RC2 integrated-zaBpvW 候选及默认菜单 1 验收通过。未发布，Web 与 Linux 待验。 实机核对编排清单、P05 禁装、Word 首页和智询标识、数图启动、人力知识库、直属单位和所属部门、进入员工再返回、窗口退出及解压目录释放。候选与默认 SHA-256 一致，签收记录为 b4f985383f4ade8aabb12030252e0fc2e5e940f5c2aecf30915f8444cecbba3f。运行 node --import tsx scripts/zhixun-development-preview.mjs --accept 加本轮候选绝对路径和上述摘要。复验见 node --test scripts/zhixun-alignment/tests/preview-entry.spec.ts scripts/zhixun-alignment/tests/package-windows-preview.spec.ts。更早版本记录如下。
 
 P15 · K198 F305 · 1.0.41。先用插件 7651e3a 生成标准包和本机头像包。`scripts/zhixun-hr-preview.json` 固定版本和摘要。`scripts/package-windows-preview.mjs` 检查 16 项界面名称与 21 份技能文件，组织结构图、左侧导航、集团标题取代组织名录、集团趋势和本月关注。`node --test scripts/zhixun-alignment/tests/package-windows-preview.spec.ts` 复核拒收旧包和缺项。综合候选通过后再更新默认程序并执行 `--accept`。
 
