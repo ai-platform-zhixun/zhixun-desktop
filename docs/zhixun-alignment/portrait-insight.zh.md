@@ -1,5 +1,7 @@
 # 人力画像工作台 · 智询洞察独立页
 
+P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.60 · 2a3f847 · 人力知识库沿用原 AI 分析引擎，首页点击后直接显示标签总览。数据源管理更名为语料管理。check-knowledge-entry.mjs 检查首页直达 36 个标签、五个模块、语料查询及返回。tag-demo-check.mjs 验证发布、任务和结果。
+
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.59 · ac2bce6 · 人力画像欢迎页的组织选择区默认展示组织结构图，仍可切换左侧导航并搜索单位和部门。workbench.test.mjs 与 check-local-book.mjs 在点击前核对结构图选中和全部单位，再验证左侧导航往返。
 
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.58 · e5663a0 · 飞创、飞泰、研究中心和行政服务公司的花名册与员工页头共用男女两款默认头像。集团本部仍按页读取照片。organization-insights.test.mjs、check-local-book.mjs 和 package-windows-preview.spec.ts 覆盖 777 名员工、337 张本部照片与包内头像标识。

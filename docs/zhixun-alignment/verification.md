@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.60 · 2a3f847 · check-knowledge-entry.mjs covers direct access to 36 tags, five modules, corpus search and return. tag-demo-check.mjs checks publishing, tasks and results.  Windows RC2 integrated-bp685W and menu option 1 opened the tag overview and kept the corpus query after role lookup. Eight plugins verified. SHA-256 60911310b9e893b4313cfb7e663c7c3690c2baef744dad9172cd1e446e2d072f. Plugin main merge 71d2551. Web and Linux production remain unverified.
+
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.59 · ac2bce6 · workbench.test.mjs and check-local-book.mjs cover the initial selected chart, all units and switching views.  Windows RC2 integrated-0mXveu and menu option 1 opened with 5 units and 57 departments. Navigation, search and eight plugins verified. SHA-256 97cc3c4a6fd58e9229d10b28d14300ffc033c8ad68db93cb566cf806fab590c3. Plugin main merge a8156ae. Web and Linux production remain unverified.
 
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.58 · e5663a0 · organization-insights.test.mjs, check-local-book.mjs and package-windows-preview.spec.ts cover 777 employees, 337 head office photos and bundled labels.  Windows RC2 integrated-DwU481 and menu option 1 passed portrait, back navigation and eight plugin checks. SHA-256 c4debc14c8359153460fa5d5fc136370b49831978de3d13947035fb371d024ff. Plugin main merge e16d284. Web and Linux production remain unverified.
