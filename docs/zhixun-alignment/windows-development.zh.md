@@ -1,5 +1,7 @@
 # Windows 桌面综合预览
 
+P15 · F305 · 1.0.41-portraits.5 · 插件 7651e3a，候选 integrated-WNWx5l。Windows RC2 综合验收及默认菜单 1 启动通过，已签收。核对八个插件、智询标识、办公四个首页、Word 首页无聊天框、组织图与导航、集团标题、九维和返回主会话。默认程序 SHA-256 958aee9dbb4a016efaf9fba81b9d68ba33e1b8cd181c141318c02be1d006a87d。预览数据原位保留，正式发布另验。
+
 P15 · F305 · 1.0.40-portraits.5。插件 92859db 先出双包，桌面 RC2 从 de9ec79f6 更新清单，独立综合候选 integrated-vClp95 与默认入口 SHA-256 均为 `ac61316791d94868a9554a2ab68192250d5c7c73ebca54423d3b60e574698c06`。验证八个插件、21 份技能文件、16 个标题、智询标识、文字首页无聊天框和退役包禁装，退出释放后替换默认包。执行 --accept 并用 preview.cmd --menu 选 1 复核进程版本。保留 1.0.39 回退包，未清空用户数据，未发布。构建使用本机 Node 24.22.2，低于声明的 24.22.3 下限。
 
 K201 · 5353f83 · 1.0.39。K197 K200 H091 F305。scripts/reorganize-feichuang.py 将飞创 402 人归入 14 个直属部门。runtime/profile_queries.py 按首次入集团日期计新人，src/scope-insights.ts 显示智能产品部 20 人中 10 人为新人。 升级配套 FC14 批次，保留旧库及个人标签库。按批次隔离结果，内部调动不重置入职日期。 K201 · 插件 6688a94 的 tests/feichuang_test.py、portrait_source_test.py、profile_coverage_test.py 和 260 项测试通过。Windows RC2 integrated-rCvJyv 及快捷方式核对部门人数、50% 新人和员工归属。 仅本机开发预览，未发布。Linux 生产待验收。
