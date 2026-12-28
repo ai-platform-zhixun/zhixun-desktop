@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-insight.md
 /people-insights-standalone-insights:
-  en: e84dd955d01de338
-  zh: c885d91dd618ad11
+  en: 0f249e0864777875
+  zh: 6ab2e6fd3aaefa2c
 /people-insights-standalone-insights/k197-k200-k201-1-0-28-46f476b-management-insights:
   en: e1833faa02840bb9
   zh: 06be2a2d2433cdf6

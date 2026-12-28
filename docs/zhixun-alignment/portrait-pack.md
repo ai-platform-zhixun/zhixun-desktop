@@ -1,5 +1,7 @@
 # P15 · Windows packaging for nine HR dimensions
 
+1.0.36 · 33ba119. scripts/zhixun-hr-preview.json pins both archives. On upgrade run node --test tests/review-traits.test.mjs for group validity, thresholds, suggestions, negation, traits and follow-ups. Use HR_LAYOUT=profile-height with scripts/profile-height-check.mjs to check grouped labels and evidence.
+
 1.0.35 · 5f4ab73. Check both archives against scripts/zhixun-hr-preview.json on upgrade. Run node --test tests/demo-playback.test.mjs tests/rotation.test.mjs for chat and drill timings and cancellation. With HR_LAYOUT=profile-height scripts/question-toggle-check.mjs measures time to first output and completion in organization insights and an employee dimension.
 
 1.0.34 · 0182f1a. Verify both archives against scripts/zhixun-hr-preview.json after upgrades. Run scripts/profile-height-check.mjs with HR_LAYOUT=profile-height. Check the same left launcher on both insight pages, focus, collapse and reopen, report restoration and removal of the old control.

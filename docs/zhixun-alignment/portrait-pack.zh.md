@@ -1,5 +1,7 @@
 # P15 · Windows 九维画像打包
 
+1.0.36 · 33ba119 · scripts/zhixun-hr-preview.json 绑定普通包与头像包。升级时运行 node --test tests/review-traits.test.mjs，核对有效分组、评分门槛、建议与否定、标签及追问。HR_LAYOUT=profile-height 运行 scripts/profile-height-check.mjs 复验员工、组织的标签分行和依据。
+
 1.0.35 · 5f4ab73 · 升级时核验 scripts/zhixun-hr-preview.json 两个归档。node --test tests/demo-playback.test.mjs tests/rotation.test.mjs 校验回复和下钻时长及停止。HR_LAYOUT=profile-height 通过 scripts/question-toggle-check.mjs 记录组织洞察和员工维度从发送到首段及完成的耗时。
 
 1.0.34 · 0182f1a · 升级后按 scripts/zhixun-hr-preview.json 核验两包，以 HR_LAYOUT=profile-height 运行 scripts/profile-height-check.mjs。检查组织和员工洞察共用左侧按钮、焦点、收起重开、汇报恢复和旧入口移除。

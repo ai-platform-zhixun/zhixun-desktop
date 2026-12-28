@@ -2,6 +2,8 @@
 
 English | [中文](portrait-insight.zh.md)
 
+1.0.36 · 33ba119. The employee header includes up to two review traits alongside other priorities. Select a trait in Competencies to see the scores and supporting example. src/review-traits.ts requires at least two groups of three or more, a weighted score of at least 90 and a spread below 8. Behavior tags require positive observations, both group and weighted scores of at least 80 and a spread below 8. Suggestions and negations do not qualify. Flag the largest spread of 8 or more and the lowest score below 80, deduplicating the same axis. Retain supervisor text and summarize peer and direct report feedback.
+
 1.0.35 · 5f4ab73. The side panel immediately shows the question and the generating state. Local answers stream after about one second. A 40-character answer takes about 2.13 seconds from submission, a 100-character answer about 3.15 seconds. src/InsightPage.tsx keeps entry, topic, drill and regenerate operations on the existing canvas schedule. Stop cancels pending text.
 
 1.0.34 · 0182f1a. In either insight view use the left Zhixun icon and label in the navigation row to open and focus chat. Closing restores the button. Remove the old opener from the title row. Hide both chat and launcher during a report and restore the previous state on exit. Retain the heading, suggested questions and findings.
