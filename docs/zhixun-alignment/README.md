@@ -4,6 +4,8 @@ P11 · K093 · H016 H035 · [Visual Workbench home](../../plugin-project/zx-visu
 
 A02, A04, A05, P01 · [Desktop Home and plugin navigation](desktop-home.md)
 
+P15 · F305 K197 K199 K200 H089 H091 · [Organization structure and staffing](portrait-insight.md) · 1.0.53 · 57249d6
+
 P15 · [Local files 0.1.49](portrait-local-data.md)
 
 C02 · F054 · F306–F314 · H008–H009　[OpenCode Go development preview](opencode-go.md)　MiMo remains the default. Chat and workbenches can select DeepSeek V4.1 Flash.

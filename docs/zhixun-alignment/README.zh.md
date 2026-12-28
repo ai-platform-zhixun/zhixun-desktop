@@ -4,6 +4,8 @@ P11 · K093 · H016 H035 · [数图首页](../../plugin-project/zx-visual-workbe
 
 A02、A04、A05、P01 · [桌面首页与插件导航](desktop-home.zh.md)
 
+P15 · F305 K197 K199 K200 H089 H091 · [智能产品部的岗位设置与人员配置](portrait-insight.zh.md) · 1.0.53 · 57249d6
+
 P15 · [本地文件 0.1.49](portrait-local-data.zh.md)
 
 C02 · F054 · F306–F314 · H008–H009　[OpenCode Go 开发预览](opencode-go.zh.md)　默认保留 MiMo，聊天与工作台可选择 DeepSeek V4.1 Flash。

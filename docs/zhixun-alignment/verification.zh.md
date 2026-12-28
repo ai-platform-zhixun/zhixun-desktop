@@ -1,5 +1,11 @@
 # 核查与验收记录
 
+P15 · F305 K197 K199 K200 H089 H091 · [智能产品部的岗位设置与人员配置](portrait-insight.zh.md) · 1.0.53 · 57249d6
+
+运行 npm.cmd test 时设 HR_VERIFY_V2=1 并指向合成月报。HR_LAYOUT=portrait-v2 验证独立入口。package-windows-preview.spec.ts 核对预装。整机按菜单 0 和 1 复查，保留用户数据。旧检出台账的预览摘要和编号与 RC2 已有差异。
+
+插件 57249d6 含合成月报 272 项、独立 Electron 与 15 种宽度通过。综合候选 integrated-ppN5Kk 与默认菜单 1 摘要一致 03a8b44ed085f748366943f695bc434f1de81037fd727a598685eff32b22eba8。核对 7 家单位、飞创 16 个部门、4 类岗位、3 年目标、4 种人员分组、智询、员工七维与退出释放。Web 和 Linux 待验，未发布。
+
 P15 · F305 K197 K199 K200 H089 H091 · 2026-12-28 · [组织画像的队伍、运行与交付](portrait-insight.zh.md) · 1b33d82 · 插件 b3d99f8、1b33d82 的 268 项测试与独立 Electron 通过。55 表合成样本覆盖 72 个组织，224 次定位通过。综合候选 integrated-FiyeL3 和菜单 1 验证相同摘要 67bf7cdd58614144bcaae99d334ff6210da32f71a82fe8ea4fd1c1baed33dc4f。Windows 开发预览已签收，Web 与 Linux 待验，未发布。 测试二部在岗和核定均为 22，两个岗位分别多 1 与少 1。智能产品部两项交付排期冲突。交割部年龄构成及产业部差旅可回查。
 
 P15 · F305 K197 K199 K200 H089 H091 · 2026-12-28 · [组织智询洞察按主题导航](portrait-insight.zh.md) · 4e77fe7 · 插件 268 项测试与独立 Electron 通过。1.0.46 综合候选 integrated-OzzQWL 先验收年度规划。1.0.47 在 Windows RC2 integrated-q6QIdV 及默认菜单 1 复验三卡、按期率、主题和下钻。仅开发预览，未发布，Web 与 Linux 待验。 Chrome 离线实样核对 13 种宽度，70 个组织切换 280 次，旧版另查员工 360。开发菜单未执行重置。

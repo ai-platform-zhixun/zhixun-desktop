@@ -1,5 +1,11 @@
 # Verification log
 
+P15 · F305 K197 K199 K200 H089 H091 · [Organization structure and staffing](portrait-insight.md) · 1.0.53 · 57249d6
+
+Run npm.cmd test with HR_VERIFY_V2=1 and the synthetic snapshot. Use HR_LAYOUT=portrait-v2 for standalone Electron and package-windows-preview.spec.ts for packaging. Check menu choices 0 and 1 without clearing data. The legacy catalog already differs in preview digest and identifiers.
+
+Plugin 57249d6 passed 272 tests with the synthetic snapshot, standalone Electron and 15 viewport widths. Candidate integrated-ppN5Kk and menu option 1 match SHA-256 03a8b44ed085f748366943f695bc434f1de81037fd727a598685eff32b22eba8. Checks cover 7 units, 16 departments, 4 roles, 3 years, 4 staff groupings, chat, 7 employee dimensions and cleanup. Web and Linux await validation. Development only.
+
 P15 · F305 K197 K199 K200 H089 H091 · 2026-12-28 · [Staffing, workload and delivery in organization profiles](portrait-insight.md) · 1b33d82 · All 268 plugin tests and standalone Electron checks passed for b3d99f8 and 1b33d82. The synthetic 55-table fixture covered 72 organizations and 224 navigation actions. integrated-FiyeL3 and menu option 1 matched SHA-256 67bf7cdd58614144bcaae99d334ff6210da32f71a82fe8ea4fd1c1baed33dc4f. Accepted for Windows development. Web and Linux remain unverified. Unreleased. The second test department has 22 filled and authorized positions with one excess and one vacancy across two roles. The intelligent product department has overlapping assignments. Verified age distribution and travel concentration.
 
 P15 · F305 K197 K199 K200 H089 H091 · 2026-12-28 · [Topic navigation in organization insights](portrait-insight.md) · 4e77fe7 · All 268 plugin tests and standalone Electron checks passed. The 1.0.46 integrated-OzzQWL candidate verified annual planning first. Windows RC2 integrated-q6QIdV and default menu option 1 verified three cards, on-time delivery rate, topics and drill-down for 1.0.47. Development preview only. Web and Linux remain unverified. Offline Chrome checks covered 13 widths and 280 topic selections across 70 organizations. Legacy employee 360 checked separately. Reset was not executed.

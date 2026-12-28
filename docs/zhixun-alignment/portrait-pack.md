@@ -1,5 +1,11 @@
 # P15 · Windows packaging for People Insights
 
+P15 · F305 K197 K199 K200 H089 H091 · [Organization structure and staffing](portrait-insight.md) · 1.0.53 · 57249d6
+
+Use plugin 57249d6a5a53ecff0af97bd04bc7362365665def with Windows RC2 96e806b54 and the updated pins. scripts/zhixun-hr-preview.json fixes archive 85a81294ad1de60158eb7439527fda73f668a405a68de67d25d27ff9fea71c23. The package excludes source data and planning files. Keep 1.0.49 for rollback. Parallel 1.0.54 and its December records remain standalone.
+
+Plugin 57249d6 passed 272 tests with the synthetic snapshot, standalone Electron and 15 viewport widths. Candidate integrated-ppN5Kk and menu option 1 match SHA-256 03a8b44ed085f748366943f695bc434f1de81037fd727a598685eff32b22eba8. Checks cover 7 units, 16 departments, 4 roles, 3 years, 4 staff groupings, chat, 7 employee dimensions and cleanup. Web and Linux await validation. Development only.
+
 P15 · F305 K197 K199 K200 H089 H091 · [Staffing, workload and delivery in organization profiles](portrait-insight.md) · 1.0.49 · 2026-12-28
 
 Windows RC2 build baseline be6a502af. Plugin revisions 6ecb8cd, b3d99f8 and 1b33d82. Pin 1.0.49 archive SHA-256 966f458c61daed88742a3c715c59c4fe66388af8d928844768e7a858fb2b0b43. Retested end-of-page navigation before accepting integrated-FiyeL3. Only the local monthly data path uses the 55-table fixture. Retain 1.0.47 with its 53-table fixture for rollback. Exclude the independent 1.0.50 through 1.0.52 builds and their local data.

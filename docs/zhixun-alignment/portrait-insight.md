@@ -1,5 +1,13 @@
 # People Insights · Standalone insights
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.53 · [Windows RC2](portrait-pack.md)
+
+P15 · 1.0.53 · 57249d6 · F305 K197 K199 K200 H089 H091. Windows RC2 opens on organization structure and staffing. Selecting Feichuang in the left tree only changes the departments on the right. Compare approved posts, assignments and targets by year. Check responsibilities, composition and succession. Other organization dimensions are hidden. The first large icon opens profile chat. The shared generation screen covers loading.
+
+Smart Products opens on 2027. Changing the year changes the target only. Approved and staffed counts are 20. The 2026 to 2028 targets are 20, 40 and 50. Evaluation has the largest relative increase from 2 to 10. Application engineering adds the most people, from 10 to 20. Review responsibilities and mentoring. Tenure, age, gender and party membership describe groups and cannot establish a problem alone. Details retain the grouping.
+
+Plugin 57249d6 passed 272 tests with the synthetic snapshot, standalone Electron and 15 viewport widths. Candidate integrated-ppN5Kk and menu option 1 match SHA-256 03a8b44ed085f748366943f695bc434f1de81037fd727a598685eff32b22eba8. Checks cover 7 units, 16 departments, 4 roles, 3 years, 4 staff groupings, chat, 7 employee dimensions and cleanup. Web and Linux await validation. Development only.
+
 P15 · 1.0.54 · 5f6c062 · K197 K199 K200 H089 H091
 
 P15 · 1.0.54 · 5f6c062 · Windows standalone profiles show annual plans, approved staffing and aggregate leave. Feichuang had 433 employees in November and added two in December. Check initiatives and funded posts under structure, then titles, grades, hires and availability under staffing. The seven employee dimensions retain existing access checks. Keep the two views from 57249d6. Retain isolated monthly data and exclude the roster from packages.
