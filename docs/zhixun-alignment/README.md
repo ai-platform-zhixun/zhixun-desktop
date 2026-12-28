@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.80 · 8c3f055 / ecae25c · [The employee overview brings together career history, dated performance, registered skills, personality, workload and team and company comparisons. Seven details open on demand.](portrait-insight.md)
+
 P15 · K197 K200 · 428ba83 · [Work insights show one decision and recommendation before supporting records.](portrait-insight.md)
 
 P15 · F305 K197 K199 K200 K201 · 1.0.78 · d08ac36 / e1b3c39 · [Department insights show four figures, analysis, advice and detail links.](portrait-insight.md)
