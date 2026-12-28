@@ -1,5 +1,7 @@
 # 人力画像工作台 · 智询洞察独立页
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.62-rc.1 · c2343c0 · 部门组织结构分析从信息栏和洞察详情进入。智询结论放在各卡片下方，正常项也说明依据。 1.0.62-rc.1 · PortraitSession.tsx 与 StructureReview.tsx 复用 structure-review.ts 判断。portrait_v2.py 在授权部门内汇总岗位、在岗和专业职级。管理上限首档 30 人 2 名，之后每 15 人加 1 名。职级归组织结构。飞创 17 个部门的 O30 采用知识库目标，智能产品部初中高 50/30/20。取消双来源选择，浅底分层显示目标与实际。 同步共享插件和 scripts/zhixun-hr-preview.json。F305 用该提交的隔离构建包。H089、H091 保留只读授权、释放和异常处理。Python 与 bridge.mjs 增加 ce7cb0ef 快照许可，保留旧摘要。缺部门汇总时保留原入口。 check-structure.mjs 验证双入口、单一目标、两种主题和四种宽度。Windows RC2 integrated-iAqfEH 与默认菜单 1 核对 8 项预装及智能产品部初中高 10/6/4 对 12/4/4。程序 SHA256 e460c1a49d7a89f35d6bec8decc8b4e6d878fbe4460dc7427741affe0b371039。Web 与 Linux 生产待验。
+
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.60 · 2a3f847 · 人力知识库沿用原 AI 分析引擎，首页点击后直接显示标签总览。数据源管理更名为语料管理。check-knowledge-entry.mjs 检查首页直达 36 个标签、五个模块、语料查询及返回。tag-demo-check.mjs 验证发布、任务和结果。
 
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.59 · ac2bce6 · 人力画像欢迎页的组织选择区默认展示组织结构图，仍可切换左侧导航并搜索单位和部门。workbench.test.mjs 与 check-local-book.mjs 在点击前核对结构图选中和全部单位，再验证左侧导航往返。
