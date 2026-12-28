@@ -1,5 +1,7 @@
 # People Insights · Standalone insights
 
+P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.60 · 2a3f847 · The People Knowledge Base opens the original AI analysis engine on the tag overview. Data source management is now called corpus management. check-knowledge-entry.mjs covers direct access to 36 tags, five modules, corpus search and return. tag-demo-check.mjs checks publishing, tasks and results.
+
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.59 · ac2bce6 · The People Insights welcome page opens on the organization chart. Left navigation and unit and department search remain available. workbench.test.mjs and check-local-book.mjs cover the initial selected chart, all units and switching views.
 
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.58 · e5663a0 · Feichuang, Feitai, the research center and administrative services use two shared illustrations in roster rows and employee headers. Head office retains page-scoped photos. organization-insights.test.mjs, check-local-book.mjs and package-windows-preview.spec.ts cover 777 employees, 337 head office photos and bundled labels.

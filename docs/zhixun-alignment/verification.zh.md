@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.60 · 2a3f847 · check-knowledge-entry.mjs 检查首页直达 36 个标签、五个模块、语料查询及返回。tag-demo-check.mjs 验证发布、任务和结果。 Windows RC2 integrated-bp685W 与菜单 1 均从欢迎页直达标签总览，查岗返回后保留语料搜索。核对 8 项预装。SHA-256 为 60911310b9e893b4313cfb7e663c7c3690c2baef744dad9172cd1e446e2d072f。插件 main 合并 71d2551。仅本机开发验收，Web 和 Linux 生产待验。
+
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.59 · ac2bce6 · workbench.test.mjs 与 check-local-book.mjs 在点击前核对结构图选中和全部单位，再验证左侧导航往返。 Windows RC2 integrated-0mXveu 与菜单 1 首屏均见 5 家单位、57 个部门，搜索和切换通过，核对 8 项预装。SHA-256 为 97cc3c4a6fd58e9229d10b28d14300ffc033c8ad68db93cb566cf806fab590c3。插件 main 合并 a8156ae。仅本机开发验收，Web 和 Linux 生产待验。
 
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.58 · e5663a0 · organization-insights.test.mjs、check-local-book.mjs 和 package-windows-preview.spec.ts 覆盖 777 名员工、337 张本部照片与包内头像标识。 Windows RC2 integrated-DwU481 与默认菜单 1 均通过头像和详情返回核验，8 项预装。程序 SHA-256 为 c4debc14c8359153460fa5d5fc136370b49831978de3d13947035fb371d024ff。插件 main 合并 e16d284。Web 和 Linux 生产待验收。

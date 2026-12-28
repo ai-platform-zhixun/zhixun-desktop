@@ -1,5 +1,7 @@
 # Windows 桌面综合预览
 
+P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.60 · 2a3f847 · 人力知识库沿用原 AI 分析引擎，首页点击后直接显示标签总览。数据源管理更名为语料管理。 1.0.60 · Home.tsx 直接进入 AnalysisDemo.tsx。SourceBrowser.tsx 保留字段语义与来源配置，集团用户可在语料管理内查询岗位与能力要求。 继承共享插件和 scripts/zhixun-hr-preview.json 的版本锁定，旧离线入口继续支持 #sources。标签会话沿用原模板，H089、H091 数据、权限和恢复流程不变。 Windows RC2 integrated-bp685W 与菜单 1 均从欢迎页直达标签总览，查岗返回后保留语料搜索。核对 8 项预装。SHA-256 为 60911310b9e893b4313cfb7e663c7c3690c2baef744dad9172cd1e446e2d072f。插件 main 合并 71d2551。仅本机开发验收，Web 和 Linux 生产待验。
+
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.59 · ac2bce6 · 人力画像欢迎页的组织选择区默认展示组织结构图，仍可切换左侧导航并搜索单位和部门。 1.0.59 · OrganizationDesk.tsx 中 tree 初始为 false，首次按集团、单位和部门展示。手动切换只影响当前页。 更新共享插件和 scripts/zhixun-hr-preview.json，核对综合包。H089、H091 的数据、权限和失败处理不变，员工花名册仍用左栏。 Windows RC2 integrated-0mXveu 与菜单 1 首屏均见 5 家单位、57 个部门，搜索和切换通过，核对 8 项预装。SHA-256 为 97cc3c4a6fd58e9229d10b28d14300ffc033c8ad68db93cb566cf806fab590c3。插件 main 合并 a8156ae。仅本机开发验收，Web 和 Linux 生产待验。
 
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.58 · e5663a0 · 飞创、飞泰、研究中心和行政服务公司的花名册与员工页头共用男女两款默认头像。集团本部仍按页读取照片。 1.0.58 · portrait_v2.py 按核准数据修订、主岗单位及 E11 登记值提供可选 defaultPortrait。PortraitSession.tsx 和 LocalRoster.tsx 复用 Illustration，不写入照片表。 先核对插件与 scripts/zhixun-hr-preview.json，后验收综合包。原照片权限、数据路径和启动条件不变。缺值不推断。 Windows RC2 integrated-DwU481 与默认菜单 1 均通过头像和详情返回核验，8 项预装。程序 SHA-256 为 c4debc14c8359153460fa5d5fc136370b49831978de3d13947035fb371d024ff。插件 main 合并 e16d284。Web 和 Linux 生产待验收。
