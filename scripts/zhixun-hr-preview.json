@@ -1,5 +1,5 @@
 {
-  "source": "2a3f8470a8f983f35ff211b202228197dc2232d3",
+  "source": "39457b14c4eb95e00e247057bbe7f1a65aa8689d",
   "views": [
     "组织画像",
     "组织结构",
@@ -39,7 +39,11 @@
     "默认男性头像",
     "默认女性头像",
     "语料管理",
-    "标签总览"
+    "标签总览",
+    "知识管理",
+    "组织洞察标准",
+    "岗位快捷标签",
+    "试算确认"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -65,11 +69,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.60",
-    "sha256": "f671a5ff2c567f4a6f1121014904a7b92a9e0f836c8b12c2b9ae64bd2e321e41",
+    "version": "1.0.62",
+    "sha256": "4ca24d4fcf37755d5cb57bec424478bdc78e9e072633fbd28db25cb683544d05",
     "files": {
-      "dist/client.js": "1dc841f8c486843575d26814211b9995c3ee5fd76615ae7bdbfacbd248f248de",
-      "dist/index.js": "97d799132d83849ff71392ebee9d8e237676af474a4052736052700c05f2f59d"
+      "dist/client.js": "9d36093429a9220d5a7ba0ede519f5a2875ac88c4b648bfc472d30aedf45c84f",
+      "dist/index.js": "38a24174ab4186c2632ca53eee81b58fbb1a919422f3fdb703cba3b9400ddc68"
     }
   }
 }
