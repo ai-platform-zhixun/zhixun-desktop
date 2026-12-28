@@ -1,5 +1,5 @@
 {
-  "source": "66d8859b83e0cd9eac923b0098421ef705d1e571",
+  "source": "a5b18827ea46d94b723973d72b7ea085e5a91ff3",
   "views": [
     "组织画像",
     "组织结构",
@@ -92,7 +92,17 @@
     "查看本轮画布",
     "返回原画像",
     "跨维度依据对照",
-    "本轮用人洞察"
+    "本轮用人洞察",
+    "本岗技能关联的重点工作",
+    "部门岗位技能中未找到同名项",
+    "训练和应用能否共用评测人员",
+    "判断依据",
+    "独立判断误报和漏报",
+    "同名记录",
+    "再定向培养",
+    "应优先补强应用岗的中级力量",
+    "内部调配后仍有长期缺口",
+    "专业评定重点"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -118,10 +128,10 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.72",
-    "sha256": "e92cddca1cb69323de02397b05297c324e485a2e3e5855907c8fc1e8409794f9",
+    "version": "1.0.73",
+    "sha256": "fdcbc73f451e68fdeaa603efd09d4f537705e01efcdaf4020911983b39c71322",
     "files": {
-      "dist/client.js": "bb36d5611f17c2c266e99334e4cb3d386baae18cd0c09c718f4c2a07ec9d77f3",
+      "dist/client.js": "c1de55933c2d7508444d3aea03e08dad32ed5c642ee3d5faf0dbff17ff3b85ec",
       "dist/index.js": "4e2a186eddc5efd2440e6aac208c4b85e3c8aa19b5fee844fe294cb888903e8b"
     }
   }
