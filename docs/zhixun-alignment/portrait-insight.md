@@ -2,6 +2,8 @@
 
 English | [中文](portrait-insight.zh.md)
 
+1.0.35 · 5f4ab73. The side panel immediately shows the question and the generating state. Local answers stream after about one second. A 40-character answer takes about 2.13 seconds from submission, a 100-character answer about 3.15 seconds. src/InsightPage.tsx keeps entry, topic, drill and regenerate operations on the existing canvas schedule. Stop cancels pending text.
+
 1.0.34 · 0182f1a. In either insight view use the left Zhixun icon and label in the navigation row to open and focus chat. Closing restores the button. Remove the old opener from the title row. Hide both chat and launcher during a report and restore the previous state on exit. Retain the heading, suggested questions and findings.
 
 1.0.33 · a9c26a8. Keep hours and schedules first for organizations and clock records first for employees. src/Layered.tsx identifies the travel or trip area. src/TopicBoard.tsx renders one map after that area’s original charts and findings. Preserve both depths, navigation, overview, city selection and metrics.

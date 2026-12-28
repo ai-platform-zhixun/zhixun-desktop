@@ -1,5 +1,7 @@
 # P15 · Windows 九维画像打包
 
+1.0.35 · 5f4ab73 · 升级时核验 scripts/zhixun-hr-preview.json 两个归档。node --test tests/demo-playback.test.mjs tests/rotation.test.mjs 校验回复和下钻时长及停止。HR_LAYOUT=profile-height 通过 scripts/question-toggle-check.mjs 记录组织洞察和员工维度从发送到首段及完成的耗时。
+
 1.0.34 · 0182f1a · 升级后按 scripts/zhixun-hr-preview.json 核验两包，以 HR_LAYOUT=profile-height 运行 scripts/profile-height-check.mjs。检查组织和员工洞察共用左侧按钮、焦点、收起重开、汇报恢复和旧入口移除。
 
 1.0.33 · a9c26a8 · scripts/zhixun-hr-preview.json 固定两包摘要。升级或换包后运行 HR_LAYOUT=profile-height，在 scripts/profile-height-check.mjs 核对组织与员工首组、差旅地图数量和顺序，复验城市与期间选择。
