@@ -1,5 +1,5 @@
 {
-  "source": "a5b18827ea46d94b723973d72b7ea085e5a91ff3",
+  "source": "ea9fbe61734657b2d3f045928c63d159fcff07f8",
   "views": [
     "组织画像",
     "组织结构",
@@ -102,7 +102,13 @@
     "再定向培养",
     "应优先补强应用岗的中级力量",
     "内部调配后仍有长期缺口",
-    "专业评定重点"
+    "专业评定重点",
+    "单月高峰不足以支持增编",
+    "暂不据此调整部门编制",
+    "暂无对应岗位和技能的评定依据",
+    "同岗仅本人登记这项能力",
+    "优先减轻兼任负担",
+    "年龄分布不能说明岗位缺人"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -128,11 +134,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.73",
-    "sha256": "fdcbc73f451e68fdeaa603efd09d4f537705e01efcdaf4020911983b39c71322",
+    "version": "1.0.75",
+    "sha256": "0dc6647dcb8ab534e657c7d8422e450f611f6e6523149c474be23ca1f6c0941c",
     "files": {
-      "dist/client.js": "c1de55933c2d7508444d3aea03e08dad32ed5c642ee3d5faf0dbff17ff3b85ec",
-      "dist/index.js": "4e2a186eddc5efd2440e6aac208c4b85e3c8aa19b5fee844fe294cb888903e8b"
+      "dist/client.js": "9dc20b57a2fe38ff7687fc045f4f37d013c5b512946307165d16bac7af1e8796",
+      "dist/index.js": "0e63da2da5599cf8f86602869e188dad6e34708dd19b06eacb64074dcd3eb5b1"
     }
   }
 }

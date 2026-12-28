@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.75 · ea9fbe6 / 4a08434 · scripts/check-knowledge-entry.mjs (32b9430 / bbb123f) retains sustained pressure after raising the average threshold. Leadership, employee and knowledge tests in tests/leadership-decisions.test.mjs, employee-insight.test.mjs and knowledge.test.mjs check role scope, load and reuse. Windows candidate and default menu verified. Web and Linux pending. 325 tests · 450 + 1000 scoped checks · Windows RC2 integrated-uZStN3 · SHA256 5dd07c376643d3b139a75bb85285a5ffa474ebd4bb762c0f44a068f66a4d7040
+
 P15 · F305 K197 K199 K200 K201 · 1.0.73 · a5b1882 / 5c830c6 · tests/work-priorities.test.mjs and scripts/check-work.mjs check training and monitoring, allocation and development conditions, expandable evidence and knowledge edits. Windows RC2 integrated-NvXvOx verified both startup options, eight preinstalls and 1.0.73 in the candidate and default menu option 1. 316 plugin tests, skill filtering and reset passed. SHA256 58ba3b454096f7bceed18c56efc42092b19110db322689cdb225c625bc8d2ab8. Production Web and Linux remain unverified.
 
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.72 · 66d8859 · tests/employee-insight.test.mjs and scripts/check-employee-dialogue.mjs cover 20 prompts, evidence, interruption, replay and person changes. Rerun with HR_VERIFY_DIALOGUE=1. All 314 tests, 1,000 questions for 50 profiles and five window widths passed. Integrated canvas verified. Production pending.
