@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.59 · ac2bce6 · [Welcome page organization chart](portrait-pack.md)
+
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.58 · e5663a0 · [Default portraits in the roster and employee profiles](portrait-pack.md)
 
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.57 · beaec5a · [Organization roster and preview launch checks](portrait-pack.md)

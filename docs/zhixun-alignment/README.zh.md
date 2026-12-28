@@ -1,5 +1,7 @@
 # 智询定制目录
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.59 · ac2bce6 · [欢迎页默认组织结构图](portrait-pack.zh.md)
+
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.58 · e5663a0 · [花名册与员工画像默认头像](portrait-pack.zh.md)
 
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.57 · beaec5a · [组织花名册与桌面启动校验](portrait-pack.zh.md)
