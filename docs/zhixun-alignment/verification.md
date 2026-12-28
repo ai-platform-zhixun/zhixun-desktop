@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · F305 K197 K199 K200 K201 H089 H091 · 4beb885 / 73de534 · tests/department-decisions.test.mjs and tests/organization-review.test.mjs cover staffing decisions, exceptions and follow-ups. scripts/check-structure.mjs checks grade thresholds, persistent load and the conditional 20% to 25% scenario without project instructions. 314 tests · Electron 1440 / 1240 / 940 / 768 · Windows standalone · Web pending
+
 P15 · F305 K197 K199 K200 K201 · 1.0.71 · 5828f4e / b3a612c · check-work.mjs and check-knowledge-entry.mjs verify navigation, grouping, filtering, edits, reset and department isolation. Windows RC2 integrated-5cYY0M verified both startup options, eight preinstalls and 1.0.71 in the candidate and default menu option 1. Verified five directions, thirteen initiatives, four matches for model evaluation and reset. SHA256 991772225a797ff182b2701aecaa5a7d94b6a5957cd53666629569e8f6030451. Web and Linux production remain unverified.
 
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.70 · acf5f8e · tests/knowledge.test.mjs and scripts/check-knowledge-entry.mjs cover age boundaries, threshold changes, 17 departments, periods and reset. All 309 plugin tests passed. Candidate and menu 1 verified knowledge, reviews and employee entry. Candidate also checked startup and Office. Production Web pending. 1.0.70 · integrated-3NfYhF · SHA-256 0abfadb9647b35fcb6395a4d65fb23183ea612293f18b0dba24bdeb589b5ce4e
