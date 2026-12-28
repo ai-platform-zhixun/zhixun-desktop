@@ -1,5 +1,5 @@
 {
-  "source": "acf5f8e388ae3b1f2c92cadc73f237a3628d67fa",
+  "source": "5828f4e2f848ead96e51e960bffc064bb8cd9da5",
   "views": [
     "组织画像",
     "组织结构",
@@ -75,7 +75,16 @@
     "对应专业评定",
     "岗位饱和度关注线",
     "岗位、编制与职级核对",
-    "试算仅在本次知识库会话内按部门保留"
+    "试算仅在本次知识库会话内按部门保留",
+    "长期方向",
+    "近期工作",
+    "阶段目标",
+    "所需技能",
+    "应用到组织画像",
+    "重点工作所需技能",
+    "按所需技能筛选",
+    "工作方向重复",
+    "长期方向与近期工作"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -101,10 +110,10 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.70",
-    "sha256": "3c0a1f65fd80643caf7fb7c28cc314cb47225e163dc8727d3c7e6a4fb1869f31",
+    "version": "1.0.71",
+    "sha256": "d7c6809653c7582b8b8cc013d524a2e1d91a414dd893da421fb8db69f560152a",
     "files": {
-      "dist/client.js": "43e729c0b0992ac3d84109f9d5cce5abea20fb1e92803aec35e212d3aa57a3ee",
+      "dist/client.js": "c14cada8161d524e75bb4873dc15abbe5c42e8c3d0d03d7853a9014d314bf1d5",
       "dist/index.js": "4e2a186eddc5efd2440e6aac208c4b85e3c8aa19b5fee844fe294cb888903e8b"
     }
   }
