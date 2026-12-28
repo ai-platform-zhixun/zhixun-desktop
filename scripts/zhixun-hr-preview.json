@@ -1,5 +1,5 @@
 {
-  "source": "88e14b9bfe1770ea878d7cfc22364255fbaf194e",
+  "source": "4e77fe7d25ef2a67d48b3e0084b3939802492ab9",
   "views": [
     "组织画像",
     "组织结构",
@@ -18,7 +18,10 @@
     "人力知识库",
     "组织结构图",
     "左侧导航",
-    "大连商品交易所集团画像"
+    "大连商品交易所集团画像",
+    "洞察主题",
+    "队伍构成",
+    "负荷出勤"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -44,11 +47,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.45",
-    "sha256": "bd8b7d053d5b06d384baf646613ae9a13817f3c487e785f43d12a5b3b5630abd",
+    "version": "1.0.47",
+    "sha256": "b62c7f0efbd421cf701c9ccd1175f0fa1add53e5b20340a2b2449c3f713400e7",
     "files": {
-      "dist/client.js": "1fce6451d0517adb097530e6cd523ecb2787681604f9785ab3fe4bfd8822b4de",
-      "dist/index.js": "575d4a729c89d59cc4ca3dc34160f481887d81f2597dcf110dbf58efb33b5bbe"
+      "dist/client.js": "5ad823128858a2dcace53064fa8fefb216cf649ba5d783d4b8d530f23714268e",
+      "dist/index.js": "eb8c24e7312612796d04e49a6de2c45d61b8447e4ed96478226e6b8a0e68f421"
     }
   }
 }

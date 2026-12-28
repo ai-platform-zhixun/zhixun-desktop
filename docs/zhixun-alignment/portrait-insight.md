@@ -1,5 +1,13 @@
 # People Insights · Standalone insights
 
+P15 · 1.0.47 · 4e77fe7 · Windows RC2 · [Windows RC2](portrait-pack.md)
+
+P15 · 1.0.47 · 4e77fe7 · Windows RC2 · F305 K197 K199 K200 H089 H091. Includes 1.0.46 annual planning and succession. Three cards lead to direct unit comparisons. Selecting a topic shows its evidence. Organization views drop the depth toggle, four-dimension dropdown and global mode selector. Employee views, chat and reports retain their controls.
+
+Groups compare direct units. Units compare their departments. Department topics show deliveries, role and age composition, capabilities, attendance and workload. Cards and the rail share one selection. At 1050 px or less navigation moves above the results, with two rows at 570 px or less. Counts show inflow and exits. Rings show on-time work and mutually exclusive shares. Bars compare overlapping skills and a line shows six months of effort. No share appears with a zero denominator.
+
+a69fe36 introduced O16 through O19 and O25 for responsibilities and annual plans. Succession uses assignment evidence and authorization. 1.0.47 reuses this runtime and local batch validation. src/OrgTopics.tsx, OrgComparison.tsx, OrgInsights.tsx and PortraitSession.tsx switch within the loaded response. LeaderBrief.tsx keeps the employee controls. No new interface or permission.
+
 P15 · 1.0.48 · e669801 · K197 K199 K200 H089 H091. The standalone plugin shows responsibilities, reporting lines and independent testing handoffs. Staffing uses seats and active appointments. The roster searches declared skills. The capability view checks evidence for each person and skill. The annual plan from 1.0.46 and navigation from 1.0.47 remain available.
 
 1.0.48 standalone verification on Windows passed 268 tests, 72 organizations and 1,532 employees. Electron showed four stability testing claims in the second testing department and no independent evidence for that skill. Verified startup and read-only digest. No F305 pilot pin change. Linux browser and release checks remain open.

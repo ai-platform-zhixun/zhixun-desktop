@@ -1,5 +1,11 @@
 # P15 · Windows packaging for People Insights
 
+P15 · F305 K197 K199 K200 H089 H091 · [Topic navigation in organization insights](portrait-insight.md) · 2026-12-28
+
+Baseline 76c49a947. Tested the a69fe36 annual planning candidate for 1.0.46 with SHA-256 da26ba84454a06920a83a2dd3761061eb1b0017245f91ceed3c080b2c1313501. Next, scripts/zhixun-hr-preview.json pins the 4e77fe7 archive b62c7f0efbd421cf701c9ccd1175f0fa1add53e5b20340a2b2449c3f713400e7 for 1.0.47, including the client and 21 skill files. Verified the integrated Windows installer before promotion. Kept the previous 1.0.45 package and monthly snapshot for rollback. 3bf1860 changes test scripts only. The standalone 1.0.48 plugin is outside this package.
+
+All 268 plugin tests and standalone Electron checks passed. The 1.0.46 integrated-OzzQWL candidate verified annual planning first. Windows RC2 integrated-q6QIdV and default menu option 1 verified three cards, on-time delivery rate, topics and drill-down for 1.0.47. Development preview only. Web and Linux remain unverified. SHA-256 46a3969c476f135618a1443d34c926c93531ee7f17366cae52aae3aebefa8ff2.
+
 P15 · 1.0.45 · [Photo entry cards](portrait-insight.md) · F305 K197 K198
 
 Pair plugin 88e14b9 with the Windows RC2 desktop baseline 165dc8521. scripts/zhixun-hr-preview.json pins archive bd8b7d053d5b06d384baf646613ae9a13817f3c487e785f43d12a5b3b5630abd and client 1fce6451d0517adb097530e6cd523ecb2787681604f9785ab3fe4bfd8822b4de. The index.js digest matches 1.0.44. Keep all 18 labels and 21 skill files. Run npm.cmd run pack:release --offline in the plugin, then pnpm run package:desktop:win:x64:pilot in the desktop root. Preserve local data and the previous default for rollback. The plugin has no dependency on other workbenches.

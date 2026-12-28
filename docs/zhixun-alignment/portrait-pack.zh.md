@@ -1,5 +1,11 @@
 # P15 · Windows 人力画像打包
 
+P15 · F305 K197 K199 K200 H089 H091 · [组织智询洞察按主题导航](portrait-insight.zh.md) · 2026-12-28
+
+基线 76c49a947。年度规划 a69fe36 对应 1.0.46，先验收候选 SHA-256 da26ba84454a06920a83a2dd3761061eb1b0017245f91ceed3c080b2c1313501。再用 4e77fe7 的 1.0.47 归档 b62c7f0efbd421cf701c9ccd1175f0fa1add53e5b20340a2b2449c3f713400e7，以 scripts/zhixun-hr-preview.json 固定客户端与 21 项技能摘要。通过同一 Windows 综合打包流程验收后替换默认程序，保留 1.0.45 与原月报恢复点。3bf1860 仅更新回归脚本。1.0.48 独立插件未装入此包。
+
+插件 268 项测试与独立 Electron 通过。1.0.46 综合候选 integrated-OzzQWL 先验收年度规划。1.0.47 在 Windows RC2 integrated-q6QIdV 及默认菜单 1 复验三卡、按期率、主题和下钻。仅开发预览，未发布，Web 与 Linux 待验。 SHA-256 46a3969c476f135618a1443d34c926c93531ee7f17366cae52aae3aebefa8ff2.
+
 P15 · 1.0.45 · [光影入口](portrait-insight.zh.md) · F305 K197 K198
 
 公共插件 88e14b9 在 Windows RC2 桌面基线 165dc8521 上装配。scripts/zhixun-hr-preview.json 固定归档 bd8b7d053d5b06d384baf646613ae9a13817f3c487e785f43d12a5b3b5630abd 和客户端 1fce6451d0517adb097530e6cd523ecb2787681604f9785ab3fe4bfd8822b4de。index.js 与 1.0.44 相同。保留 18 个入口和维度名称及 21 份技能。用 npm.cmd run pack:release --offline 生成标准归档，再在桌面根目录用 pnpm run package:desktop:win:x64:pilot 构建综合预览。保留本机数据与原默认回退包。单独安装不需要其他工作台。
