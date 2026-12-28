@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.66 · fdd8999 · [Staffing now owns professional grades. Capability distinguishes self-ratings from assessments. Operations separates daily attendance from closed monthly workload.](portrait-insight.md)
+
 P15 · F305 K197 K200 · 1.0.65 · 2da0d57 · [Review internal candidates, development needs and transfer conditions using peer registrations, current assignments and annual performance.](portrait-insight.md)
 
 P15 · F305 K197 K200 · 1.0.64 · e84f0f9 · [Organization insights separate analysis from recommendations at the relevant reporting level.](portrait-insight.md)
