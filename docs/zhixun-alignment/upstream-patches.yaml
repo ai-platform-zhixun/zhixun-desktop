@@ -1,6 +1,6 @@
 - id: A01
   upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
-  reason: 启动与智询品牌。员工首次进入时能辨认企业客户端并看到验证进度。Windows 欢迎窗读取员工验证状态，图标、深浅标识、卸载插图与主界面品牌分别装配。主聊天欢迎区保留智询头像和“让我们一起拥抱智能时代”。常用窗口显示 44 像素头像和 26 像素标题，窄窗自适应
+  reason: 启动与智询品牌。员工首次进入时能辨认企业客户端并看到验证进度。Windows 欢迎窗读取员工验证状态，图标、深浅标识、卸载插图与主界面品牌分别装配。主聊天欢迎区保留智询头像和“让我们一起拥抱智能时代”。常用窗口显示 44 像素头像和 26 像素标题。欢迎语与输入框中线对齐，标题区不足 400 CSS 像素时头像居中移至上方
   upstreamIssue: 智询本地需求 A01，未提交上游
   removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。首次启动、错误凭据和重新验证后检查窗口状态，失败留在可重试入口
   tests:
@@ -39,9 +39,9 @@
     - packages/client/ui-brand-official/tests/browser-plugin.client.spec.tsx
 - id: A02
   upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
-  reason: 外壳、字号与插件入口。F154–F157 根据已注册的 main 筛选原生侧栏。P15 沿用主面板收起规则。
+  reason: 外壳、字号与插件入口。F154–F157 根据已注册的 main 筛选原生侧栏。P15 沿用主面板收起规则。HeroShell.module.css 的 desktop-greeting 容器只为 A01 F138 主聊天品牌标识启用对称列或窄窗上下排列。
   upstreamIssue: 智询本地需求 A02，未提交上游
-  removalCondition: 上游支持按面板键控制顺序、统一标签和排除抽屉后退出。验证深浅主题、宽窄、安装和卸载，普通版固定偏好不变。
+  removalCondition: 上游支持按面板键控制顺序、统一标签和排除抽屉后退出。验证深浅主题、宽窄、安装和卸载，普通版固定偏好不变。上游能单独居中文字并让窄窗头像上移时，移除 F138 布局规则并复验输入框中线。
   tests:
     - packages/client/ui-sidebar/tests/panel-list.client.spec.tsx
     - apps/web/tests/zhixun-pilot.e2e.ts
@@ -61,7 +61,6 @@
     - packages/client/ui-sidebar/src/client/index.ts
     - packages/client/ui-sidebar/src/client/locales.ts
     - packages/client/ui-sidebar/tests/sidebar-styles.client.spec.ts
-    - apps/web/tests/zhixun-pilot.e2e.ts
     - packages/client/ui-entry-customization/README.i18n.yaml
     - packages/client/ui-entry-customization/README.md
     - packages/client/ui-entry-customization/README.zh.md
@@ -147,7 +146,7 @@
     - packages/client/ui-conversation/tests/input-bar.client.spec.tsx
 - id: P15
   upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
-  reason: F315、H092 通过 conversation.scoped 和 conversation.chat.scoped-turn 复用编辑器与消息，K199 保留单对象范围，默认关闭模型，拟真开发可选真实流。与 A04 共用 apply.ts、contract/slots.ts 和 InputBar.tsx。
+  reason: 与 A03 共用的 ui-chat 注册和插槽路径统一登记在 A03。F315、H092 通过 conversation.scoped 和 conversation.chat.scoped-turn 复用编辑器与消息，K199 保留单对象范围，默认关闭模型，拟真开发可选真实流。与 A04 共用 apply.ts、contract/slots.ts 和 InputBar.tsx。
   upstreamIssue: 智询本地画像专用会话，未提交上游
   removalCondition: 上游提供独立受控编辑器与消息后，复测过程栏、思考、真实流、用量、停止、独立回退及默认模型禁用后替换。
   tests:
@@ -156,7 +155,6 @@
     - packages/client/ui-conversation/tests/skeleton.client.spec.tsx
   paths:
     - packages/client/ui-conversation/src/client/skeleton/ScopedDraft.tsx
-    - packages/client/ui-chat/src/client/apply.ts
     - packages/client/ui-chat/src/client/chat/ReasoningRow.tsx
     - packages/client/ui-chat/src/client/chat/ScopedTurn.tsx
     - packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx
@@ -166,9 +164,10 @@
     - packages/llm/token-meter/src/client.ts
     - packages/llm/token-meter/src/turn-usage.ts
     - packages/client/ui-chat/src/client/chat/register-node-renderers.ts
-    - packages/client/ui-chat/src/client/contract/slots.ts
     - packages/client/ui-chat/tests/scoped-turn.client.spec.tsx
     - packages/client/ui-chat/tests/scoped-electron.mjs
+    - packages/client/ui-chat/tests/image-labels.client.spec.tsx
+    - packages/client/ui-chat/tests/reasoning-component-fixture.tsx
     - packages/client/ui-chat/tests/reasoning-render-fixture.tsx
     - packages/client/ui-conversation/src/client/skeleton/ComposerGlyph.tsx
     - packages/client/ui-conversation/src/client/skeleton/ScopedConversation.tsx

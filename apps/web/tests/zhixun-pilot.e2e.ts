@@ -110,6 +110,20 @@ it.runIf(fixture)('activates installed panels and verifies the selected desktop 
   const rows = navigation.getByRole('button')
   const hasOffice = names.includes('zx-office')
   const office = navigation.getByRole('button', { name: '文档工作台', exact: true })
+  const checkGreeting = async (stacked: boolean) => {
+    const greeting = page.getByText('让我们一起拥抱智能时代', { exact: true })
+    const card = page.locator('[data-conversation-variant="main"] [data-composer-card]:visible')
+    const logo = page.locator('img[data-dce-hero-mark]')
+    await expect.poll(async () => {
+      const [text, composer, mark] = await Promise.all([greeting.boundingBox(), card.boundingBox(), logo.boundingBox()])
+      if (!text || !composer || !mark) return Infinity
+      const axis = composer.x + composer.width / 2
+      const offset = Math.abs(text.x + text.width / 2 - axis)
+      if (stacked) return mark.y + mark.height <= text.y
+        ? Math.max(offset, Math.abs(mark.x + mark.width / 2 - axis)) : Infinity
+      return mark.x + mark.width <= text.x ? offset : Infinity
+    }).toBeLessThanOrEqual(1)
+  }
   const checkWindow = async (surface: 'home' | 'office') => {
     for (const [width, height, colorScheme] of [[1000, 720, 'dark'], [1440, 900, 'light']] as const) {
       await page.setViewportSize({ width, height })
@@ -125,6 +139,7 @@ it.runIf(fixture)('activates installed panels and verifies the selected desktop 
         await expect.poll(() => logo.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
         expect(await logo.evaluate(node => node.getBoundingClientRect().width)).toBe(44)
         expect(await greeting.evaluate(node => getComputedStyle(node).fontSize)).toBe('26px')
+        await checkGreeting(false)
         expect(await drawer.count()).toBe(0)
         expect(await page.getByRole('button', {
           name: /^(选择工作区|添加工作区|插件 · 技能|自动化任务|创作文档|研读资料|分析数据|制作 PPT|整理会议|个人工作台|智询记忆管理)$/,
@@ -153,7 +168,14 @@ it.runIf(fixture)('activates installed panels and verifies the selected desktop 
       return image.currentSrc.endsWith('/icon.png') && image.naturalWidth > 0
     })).toBe(true)
     expect(await still.evaluate(node => node.getBoundingClientRect().width)).toBe(34)
+    await checkGreeting(false)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(760)
+    await page.setViewportSize({ width: 390, height: 720 })
+    await checkGreeting(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+    const output = process.env.ZHIXUN_PILOT_SCREENSHOTS
+    if (output) await page.screenshot({ path: resolve(output, 'home-narrow.png'), animations: 'disabled' })
+    await page.setViewportSize({ width: 760, height: 680 })
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await expect.poll(() => still.evaluate(node => (node as HTMLImageElement).currentSrc)).toMatch(/\/mark\.gif$/u)
     await checkWindow('home')

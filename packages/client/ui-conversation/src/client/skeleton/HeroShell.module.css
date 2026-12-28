@@ -84,6 +84,30 @@
   justify-content: center;
 }
 
+/* Keep the desktop greeting itself on the composer's axis. The outer
+   tracks share the remaining space, even as the animated mark resizes. */
+[data-conversation-variant='main'] .stack:has([data-dce-hero-mark]) {
+  container: desktop-greeting / inline-size;
+}
+
+@container desktop-greeting (min-width: 400px) {
+  .headline {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
+
+  .fishHitbox {
+    justify-self: end;
+  }
+}
+
+/* Allow for 11 full-width characters plus two 44px marks and 10px gaps. */
+@container desktop-greeting (width < 400px) {
+  .headline {
+    flex-direction: column;
+  }
+}
+
 /* The swim morph's curves poke slightly past the viewBox edges, so clipping
    would slice the tail mid-wag. The hero mark stays in the same primary ink
    as its headline. */
