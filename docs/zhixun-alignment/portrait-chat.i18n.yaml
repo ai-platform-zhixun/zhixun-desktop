@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-chat.md
 /p15-scoped-portrait-conversation:
-  en: 9a8edaf549b66531
-  zh: 2b9c58fb79715b5c
+  en: 48f1076f58673164
+  zh: a7d963e26bf8b814
 /p15-scoped-portrait-conversation/k199-k200-1-0-29-89321c0-suggested-questions:
   en: 1566b861b6aac255
   zh: 16b0d3e15d473f4a

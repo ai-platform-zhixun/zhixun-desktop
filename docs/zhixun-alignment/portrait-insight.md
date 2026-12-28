@@ -1,5 +1,7 @@
 # People Insights · Standalone insights
 
+P15 · K197 K199 K200 K201 · 1.0.38 (302aef8). V1.1 retains four organization and five employee dimensions. The opening cards cover people, priority work and operations for organizations, or capabilities, results and effort for employees. Headcount and workload compare months, appraisals compare years. Select a card for evidence and expand the full interpretation on demand. The chart lists all units and named departments before individual members. Charts, three 360 radar groups, separate strengths and concerns, drill-down and chat remain available. Run leadership, profile-height and roster-sample with HR_LAYOUT. This supersedes the former welcome, overview tabs and default long text.
+
 English | [中文](portrait-insight.zh.md)
 
 1.0.36 · 33ba119. The employee header includes up to two review traits alongside other priorities. Select a trait in Competencies to see the scores and supporting example. src/review-traits.ts requires at least two groups of three or more, a weighted score of at least 90 and a spread below 8. Behavior tags require positive observations, both group and weighted scores of at least 80 and a spread below 8. Suggestions and negations do not qualify. Flag the largest spread of 8 or more and the lowest score below 80, deduplicating the same axis. Retain supervisor text and summarize peer and direct report feedback.

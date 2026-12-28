@@ -1,5 +1,7 @@
 # P15 · Scoped portrait conversation
 
+P15 · K199 K200 · 1.0.38. InsightPage.tsx places chat and presentation actions in the subject toolbar. Presentation mode has its own exit button and restores the prior chat state. The profile-height check exercises focus, collapse, stop, follow-up and exit. H090 and H092 retain the same model, identity and session isolation.
+
 English | [中文](portrait-chat.zh.md)
 
 1.0.36 · 33ba119. src/review360.ts answers questions by trait or criterion. src/reading-basis.ts, Competencies and the employee header use the same review, retaining supervisor text and summarizing peer and direct report feedback.
