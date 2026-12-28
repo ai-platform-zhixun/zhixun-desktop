@@ -1,5 +1,5 @@
 {
-  "source": "39457b14c4eb95e00e247057bbe7f1a65aa8689d",
+  "source": "42b6145ba57fe6c375f0f15cb17dc8f92616997e",
   "views": [
     "组织画像",
     "组织结构",
@@ -69,10 +69,10 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.62",
-    "sha256": "4ca24d4fcf37755d5cb57bec424478bdc78e9e072633fbd28db25cb683544d05",
+    "version": "1.0.63",
+    "sha256": "9be3f0d0a6c2fa4cd63b524558144bed48f7ddcb40d4df6e31d8b6a21079b2cf",
     "files": {
-      "dist/client.js": "9d36093429a9220d5a7ba0ede519f5a2875ac88c4b648bfc472d30aedf45c84f",
+      "dist/client.js": "1e04afdd9f438b4a6b117a553c8de56434a8b1bbf8783314041f07e67003429e",
       "dist/index.js": "38a24174ab4186c2632ca53eee81b58fbb1a919422f3fdb703cba3b9400ddc68"
     }
   }
