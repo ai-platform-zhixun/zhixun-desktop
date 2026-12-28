@@ -1,5 +1,9 @@
 # Zhixun customizations
 
+P15 · F305 K197 K200 · 1.0.64 · e84f0f9 · [Organization insights separate analysis from recommendations at the relevant reporting level.](portrait-insight.md)
+
+P15 · F305 K197 K200 · 1.0.63 · 42b6145 · [The insight ribbon uses the local Zhixun logo. Reading labels are vertically centered against the full analysis.](portrait-insight.md)
+
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.62 · 39457b1 · [Knowledge management and role presets](portrait-pack.md)
 
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.62-rc.1 · c2343c0 · [Department structure opens from the ribbon and insight details. Each card explains the evidence below its content, including normal findings.](portrait-insight.md)

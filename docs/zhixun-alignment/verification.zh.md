@@ -1,5 +1,9 @@
 # 核查与验收记录
 
+P15 · F305 K197 K200 · 1.0.64 · e84f0f9 · department-decisions.test.mjs 和 check-structure.mjs 区分达标、精确目标和未满足条件。Windows RC2 integrated-NbqkWD 验证启动两选项，综合候选与默认菜单 1 核实 8 项预装，智能产品部试算 11/5/4 和追问。SHA256 b1ded645e3714afa5ddc0665ce58ba20b42e324e6ec72f2c177488ad26f7b970。Web 与 Linux 生产待验。
+
+P15 · F305 K197 K200 · 1.0.63 · 42b6145 · check-structure.mjs 检查四张结构卡在四档窗口的中心偏差不超过 1 像素。Windows RC2 integrated-va1U1z 完整重启验证两种启动选项，候选与默认菜单 1 核实 8 项预装、组织与员工入口、四个洞察框，保留本地数据。程序 SHA256 4fd76e35c682570074ff72b34b8d589f61a589c3263a2f3b2bb674ce911af013。Web 及 Linux 生产待验。
+
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.62 · 39457b1 · knowledge.test.mjs 检查分档与缺口。check-knowledge-entry.mjs 检查切换模板、核对岗位、JD 解析、部门隔离和应用撤回。 Windows RC2 integrated-YxUjUH 与菜单 1 均通过知识管理、标签规则和智能产品部职级核验。8 项预装。SHA-256 为 160617f70524953d720f09269d61a53d8373b6f9aa4f68304476bb93dd918ec5。插件 main 合并 a2bccec。仅本机开发验收，Web 和 Linux 生产待验。
 
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.62-rc.1 · c2343c0 · check-structure.mjs 验证双入口、单一目标、两种主题和四种宽度。Windows RC2 integrated-iAqfEH 与默认菜单 1 核对 8 项预装及智能产品部初中高 10/6/4 对 12/4/4。程序 SHA256 e460c1a49d7a89f35d6bec8decc8b4e6d878fbe4460dc7427741affe0b371039。Web 与 Linux 生产待验。
