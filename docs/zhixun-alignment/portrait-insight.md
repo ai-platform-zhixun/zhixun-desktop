@@ -1,5 +1,13 @@
 # People Insights · Standalone insights
 
+P15 · 1.0.49 · 1b33d82 · [Windows RC2](portrait-pack.md)
+
+P15 · 1.0.49 · 1b33d82 · F305 K197 K199 K200 H089 H091. The Windows RC2 preview shows staffing, workload and delivery followed by one synthesis. In-page navigation links to chart and text pairs for structure, composition and skills. Compare direct units or departments. Inspect roles and assignments within a department. The 1.0.50 through 1.0.52 roster and unit work plans stay in separate local previews.
+
+Department titles include the company. Occupancy uses authorized posts. Frozen posts reduce available capacity. Show vacancies and overages separately by role. Compare with last month and the same month last year, and benchmark workload against the group. Select a direct child in the chart. Demographic distributions are aggregate snapshots. Missing evidence does not trigger warnings.
+
+OrgDashboard.tsx, OrgSections.tsx and org-reading.ts evaluate local rules. E61 must exceed 110% in each of three months for sustained load. E63 flags at least three uncancelled trips in a month. O31 and E51 verify delivery. O32 and O33 detect overlapping assignments. Leave missing history empty. Omit rings for zero denominators. Follow-up retains the existing chat route.
+
 P15 · 1.0.52 · 77cfd35 · K197 K199 K200 H089 H091. The local head office roster keeps only employees with photos and unambiguous names. Both conflict groups are identified before filtering. Rows without photos, test accounts and all members of those groups are excluded. One local roster retains original records and photos by ID. Other units are unchanged.
 
 The 1.0.52 standalone Windows preview passed type checks, 268 tests and Electron verification. Checks covered all 337 photos, 1,081 employee profiles and 62 organizations. Requests for profiles and photos for 34 excluded IDs were rejected. No changes to the base, F305 preload or model access. Integrated desktop and Web/Linux checks are pending. Unreleased.

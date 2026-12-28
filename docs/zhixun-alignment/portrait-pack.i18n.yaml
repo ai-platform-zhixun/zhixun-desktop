@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-pack.md
 /p15-windows-packaging-for-people-insights:
-  en: c7b51f77251ff941
-  zh: cd0164af9f3d83de
+  en: 54546a13a38067e0
+  zh: 95873c66d6ceb1fa
 /p15-windows-packaging-for-people-insights/requirements:
   en: 1f4faec856f62a17
   zh: 5bc5dbbb1361b023

@@ -1,5 +1,11 @@
 # P15 · Windows packaging for People Insights
 
+P15 · F305 K197 K199 K200 H089 H091 · [Staffing, workload and delivery in organization profiles](portrait-insight.md) · 1.0.49 · 2026-12-28
+
+Windows RC2 build baseline be6a502af. Plugin revisions 6ecb8cd, b3d99f8 and 1b33d82. Pin 1.0.49 archive SHA-256 966f458c61daed88742a3c715c59c4fe66388af8d928844768e7a858fb2b0b43. Retested end-of-page navigation before accepting integrated-FiyeL3. Only the local monthly data path uses the 55-table fixture. Retain 1.0.47 with its 53-table fixture for rollback. Exclude the independent 1.0.50 through 1.0.52 builds and their local data.
+
+All 268 plugin tests and standalone Electron checks passed for b3d99f8 and 1b33d82. The synthetic 55-table fixture covered 72 organizations and 224 navigation actions. integrated-FiyeL3 and menu option 1 matched SHA-256 67bf7cdd58614144bcaae99d334ff6210da32f71a82fe8ea4fd1c1baed33dc4f. Accepted for Windows development. Web and Linux remain unverified. Unreleased.
+
 P15 · F305 K197 K199 K200 H089 H091 · [Topic navigation in organization insights](portrait-insight.md) · 2026-12-28
 
 Baseline 76c49a947. Tested the a69fe36 annual planning candidate for 1.0.46 with SHA-256 da26ba84454a06920a83a2dd3761061eb1b0017245f91ceed3c080b2c1313501. Next, scripts/zhixun-hr-preview.json pins the 4e77fe7 archive b62c7f0efbd421cf701c9ccd1175f0fa1add53e5b20340a2b2449c3f713400e7 for 1.0.47, including the client and 21 skill files. Verified the integrated Windows installer before promotion. Kept the previous 1.0.45 package and monthly snapshot for rollback. 3bf1860 changes test scripts only. The standalone 1.0.48 plugin is outside this package.

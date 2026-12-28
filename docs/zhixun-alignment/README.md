@@ -8,6 +8,8 @@ P15 · [Local files 0.1.49](portrait-local-data.md)
 
 C02 · F054 · F306–F314 · H008–H009　[OpenCode Go development preview](opencode-go.md)　MiMo remains the default. Chat and workbenches can select DeepSeek V4.1 Flash.
 
+P15 · F305 K197 K199 K200 H089 H091 · [Staffing, workload and delivery in organization profiles](portrait-insight.md) · 1.0.49 · 1b33d82
+
 P15 · F305 K197 K199 K200 H089 H091 · [Topic navigation in organization insights](portrait-insight.md) · 1.0.47 · 4e77fe7
 
 P15 · K197 K198 K200 · [Photo entry cards and direct unit comparisons](portrait-insight.md) · 1.0.45 · 88e14b9

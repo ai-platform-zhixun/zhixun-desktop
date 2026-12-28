@@ -8,6 +8,8 @@ P15 · [本地文件 0.1.49](portrait-local-data.zh.md)
 
 C02 · F054 · F306–F314 · H008–H009　[OpenCode Go 开发预览](opencode-go.zh.md)　默认保留 MiMo，聊天与工作台可选择 DeepSeek V4.1 Flash。
 
+P15 · F305 K197 K199 K200 H089 H091 · [组织画像的队伍、运行与交付](portrait-insight.zh.md) · 1.0.49 · 1b33d82
+
 P15 · F305 K197 K199 K200 H089 H091 · [组织智询洞察按主题导航](portrait-insight.zh.md) · 1.0.47 · 4e77fe7
 
 P15 · K197 K198 K200 · [首页光影入口与直属组织对比](portrait-insight.zh.md) · 1.0.45 · 88e14b9

@@ -1,5 +1,11 @@
 # P15 · Windows 人力画像打包
 
+P15 · F305 K197 K199 K200 H089 H091 · [组织画像的队伍、运行与交付](portrait-insight.zh.md) · 1.0.49 · 2026-12-28
+
+Windows RC2 构建基线 be6a502af。插件 6ecb8cd 后接 b3d99f8 和 1b33d82。锁定 1.0.49，归档 SHA-256 966f458c61daed88742a3c715c59c4fe66388af8d928844768e7a858fb2b0b43。复测页底定位后签收 integrated-FiyeL3。仅本机月报目录换用 55 表合成数据，保留 1.0.47 及其 53 表样本配套回退。并行 1.0.50 至 1.0.52 及其数据不进入本次整机。
+
+插件 b3d99f8、1b33d82 的 268 项测试与独立 Electron 通过。55 表合成样本覆盖 72 个组织，224 次定位通过。综合候选 integrated-FiyeL3 和菜单 1 验证相同摘要 67bf7cdd58614144bcaae99d334ff6210da32f71a82fe8ea4fd1c1baed33dc4f。Windows 开发预览已签收，Web 与 Linux 待验，未发布。
+
 P15 · F305 K197 K199 K200 H089 H091 · [组织智询洞察按主题导航](portrait-insight.zh.md) · 2026-12-28
 
 基线 76c49a947。年度规划 a69fe36 对应 1.0.46，先验收候选 SHA-256 da26ba84454a06920a83a2dd3761061eb1b0017245f91ceed3c080b2c1313501。再用 4e77fe7 的 1.0.47 归档 b62c7f0efbd421cf701c9ccd1175f0fa1add53e5b20340a2b2449c3f713400e7，以 scripts/zhixun-hr-preview.json 固定客户端与 21 项技能摘要。通过同一 Windows 综合打包流程验收后替换默认程序，保留 1.0.45 与原月报恢复点。3bf1860 仅更新回归脚本。1.0.48 独立插件未装入此包。

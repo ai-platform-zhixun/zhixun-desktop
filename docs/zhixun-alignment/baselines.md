@@ -1,5 +1,7 @@
 # Web 与桌面端版本基线
 
+P15 · F305 K197 K199 K200 H089 H091 · [队伍、运行与交付](portrait-insight.zh.md) · 2026-12-28。Windows RC2 构建基线 be6a502af，插件 b3d99f8、1b33d82。默认开发预览 1.0.49 integrated-FiyeL3。并行 1.0.50 至 1.0.52 独立预览保留。Web 本机 feat/office-history-web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，官方树 9b84a48b。此次未更改 Web，Linux 后端待验。
+
 P15 · F305 K197 K199 K200 H089 H091 · [洞察导航](portrait-insight.zh.md) · 2026-12-28。RC2 桌面构建基线 76c49a947，插件 a69fe36 后接 4e77fe7。Web 本机 feat/office-history-web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，官方树 9b84a48b。仅 Windows 开发预览，未变更 Web，Linux 后端待验。
 
 P15 · K197 K198 F305 · [光影入口](portrait-insight.zh.md) · 2026-12-28。Windows RC2 构建基于 165dc8521，公共插件 88e14b9（1.0.45）。Web 本机 feat/office-history-web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，官方源码树 9b84a48b。Windows 开发预览，Web 未改，生产适用性待验。
