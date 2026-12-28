@@ -1,5 +1,15 @@
 # People Insights · Standalone insights
 
+P15 · K197 K199 K200 H089 H091 · 1.0.55 · be8564a · Feichuang compares the O30 management plan with E21 appointments. Maternity leave occupies a post and reduces on-duty staff. Professional bands exclude managers and show separate roster and on-duty rates. The directory filters current skills and rotations. E37 links practice to education, external work and appointments. New departments omit year-on-year comparisons. This plugin adds the staffing module for the workforce card in 144b5d1. Each started block of 20 roster members permits a deputy. Planned shortfalls remain separate from funded vacancies. Intelligent Products has one director and one deputy as planned. Its professional bands span 4, 4 and 12 on the roster and 4, 4 and 11 on duty. Eighteen people rotated in from Data Products. Four specialist pages remain paused. Personal pay and benefits are absent.
+
+plugins/zx-hr-profile/runtime/portrait_v2.py · v2_staffing / v2_skill_history · src/StaffingEvidence.tsx · src/staffing.ts · src/PortraitSession.tsx · src/LocalRoster.tsx · Retain local roster permission and full digest checks. Omit references without O30 and skill stages without E37. Close read-only sessions after each request and reject invalid snapshots.
+
+be8564a · Standalone Windows checks passed type checking, 284 tests, 62 organizations, 1,114 profiles, both themes and the earlier monthly snapshot. Feichuang has 435 on the roster, 434 on duty, 30 deputy posts planned and 28 filled. Intelligent Products has 22 funded posts, 22 appointments and 21 people on duty. The default desktop preview is unchanged. Web and production remain unverified. Paired with RC2 b2efddf29. This applies only to the standalone plugin and the approved local database. Base switches, host permissions, plugin setup, default bundle and production interfaces are unchanged. The package excludes records, photos and databases.
+
+HR_VERIFY_SKILLS=1 · npm.cmd test · tests/verify-local-book.py · scripts/check-local-book.mjs · zx-hr-profile-1.0.55.tgz · SHA-256 3c84da136ff73bdae04aae4bc6f357e4486b544ec0cdd71885a47302ae74adc2
+
+be8564a · The RC2 catalog, ledger, six catalog tests and four bilingual checks passed. Comparison with the legacy checkout failed on the preview digest and high-water marks F315 / F317 and K199 / K201. This entry updates RC2 P15 only.
+
 P15 · K197 K199 K200 H089 H091 · 144b5d1 · The plugin preview compares units, departments and then roles. Workforce, operations and work precede the synthesis. Two workforce rows separate unstaffed posts and quota gaps from grade or age distribution. Monthly flows stay distinct. All four dimension entries remain with the previous content paused. Green rows state the observed distribution. Yellow rows identify an unstaffed role, shortages, surpluses or a grade or age issue. Each row opens its own evidence. Headcount cannot establish review assignments.
 
 src/OrgDashboard.tsx TeamRow, src/org-reading.ts diagnose and staffingSignal, src/focus-reading.ts organizationReply. Standalone use with authorized aggregates only. No new workbench, permission or lifecycle dependency.

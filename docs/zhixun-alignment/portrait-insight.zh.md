@@ -1,5 +1,15 @@
 # 人力画像工作台 · 智询洞察独立页
 
+P15 · K197 K199 K200 H089 H091 · 1.0.55 · be8564a · 飞创按 O30 计划与 E21 主岗职务核对管理职数，产假占编不在岗。专业档位剔除正副职，按在册、在岗分母分别核对。花名册可筛现岗技能和轮岗经历，E37 可溯源至学习、外部经历和历任主岗。新设部门不作同比。 本轮由公共插件承接 144b5d1 的队伍卡，使用配套 staffing 模块。按部门在册每 20 人一档计算可设上限，计划缺口不与空编合计。智能产品部正副各一，按计划配齐，专业在册高、中、初三档为 4、4、12，实际在岗为 4、4、11。18 人从数据产品部轮入。保留四个专业页的暂停状态。个人薪酬福利保持缺失。
+
+plugins/zx-hr-profile/runtime/portrait_v2.py · v2_staffing / v2_skill_history · src/StaffingEvidence.tsx · src/staffing.ts · src/PortraitSession.tsx · src/LocalRoster.tsx · 继承本机名册授权和完整摘要校验。无 O30 不给参考值，无 E37 不开技能阶段。只读会话结束即释放，校验失败拒读。
+
+be8564a · Windows 独立版通过类型检查、284 项测试、62 个组织和 1,114 份员工画像只读核对、浅深主题及原月报兼容。飞创 435 人在册、434 人在岗，副职计划 30 名、实配 28 名。智能产品部核编与在册各 22 人、实际在岗 21 人。未变更默认综合预览。Web 与生产未验收。 配套 RC2 b2efddf29。仅独立工作台与授权本机库。底座开关、宿主权限、工作台装配、综合预装与生产接口均无变化。软件包不含名册、照片和数据库。
+
+HR_VERIFY_SKILLS=1 · npm.cmd test · tests/verify-local-book.py · scripts/check-local-book.mjs · zx-hr-profile-1.0.55.tgz · SHA-256 3c84da136ff73bdae04aae4bc6f357e4486b544ec0cdd71885a47302ae74adc2
+
+be8564a · RC2 目录、台账、6 个目录测试与 4 组双语校验通过。旧检出对照在综合预览摘要及编号上限 F315 / F317、K199 / K201 处失败。仅更新 RC2 的 P15，保留其他变更。
+
 P15 · K197 K199 K200 H089 H091 · 144b5d1 · 插件预览按直属单位、部门、岗位逐层展示人员队伍、运行情况、重点工作和综合洞察。队伍固定两行，按可用编制看空岗和缺超、按职级或年龄看配置。月度流动单列。专业四维保留入口，暂不呈现旧内容。 绿点仍显示具体情况。黄点指出无人到岗、缺超、职级分布或年龄提醒，点任一行定位对应证据。不能由岗位人数推断复核职责。
 
 src/OrgDashboard.tsx TeamRow、src/org-reading.ts diagnose 和 staffingSignal、src/focus-reading.ts organizationReply。 保持独立运行，仅消费已获授权的当前汇总，不新增跨工作台依赖、权限或生命周期。
