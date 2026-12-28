@@ -1,5 +1,5 @@
 {
-  "source": "aa22f976e49d4fbc07b2b93786d7697af536a8b7",
+  "source": "5b105cf7efb9ed2216da6231e42bc9d2748a9735",
   "views": [
     "组织画像",
     "组织结构",
@@ -64,7 +64,11 @@
     "业务应用",
     "当日记录不全",
     "成员名册",
-    "综合洞察"
+    "综合洞察",
+    "五因素性格测评",
+    "模拟自评",
+    "查看性格测评和协作评价",
+    "主管工作观察"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -90,11 +94,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.68",
-    "sha256": "69701c65f9562fdc5b0d797e47277b2ec9bfe59221fc3ce33af0f037a320c708",
+    "version": "1.0.69",
+    "sha256": "1d7a9d69c263d424cc8bba57d9a765b12cf73db20dd4bfc8d549bcfab5482932",
     "files": {
-      "dist/client.js": "2a2852896280e3ce8ec1606310ba50673e3c30c382e683bfe0af103c1ccfb480",
-      "dist/index.js": "f3e046d606278d6be4388d67ffcc4990c900d1ed38156d9a48de54f98828db65"
+      "dist/client.js": "6367ead391f6a20663f1b92a069ab11623b90e71c343a2a06c81ebfbdcf9aab9",
+      "dist/index.js": "4e2a186eddc5efd2440e6aac208c4b85e3c8aa19b5fee844fe294cb888903e8b"
     }
   }
 }
