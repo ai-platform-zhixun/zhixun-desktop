@@ -156,7 +156,7 @@ RC2 · K005、K196。综合预览将抽屉从 0.1.14 升至 0.1.15，人力画�
 | 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | K092 | P11 | 选装 | `desktop/plugin-project/zx-visual-workbench/src/index.ts` | `session/event` | 单图会话和作品归属，测切换项目 | 数图面板及会话事件 | 重绑面板并限定工具范围 | 定位 · 切换项目、画廊和普通会话 |
-| K093 | P11 | 选装 | `desktop/plugin-project/zx-visual-workbench/src/client.ts` | `registerPanel` | 单装后制作图组和看板，保存重开 | 数图面板及会话事件 | 重绑面板并限定工具范围 | 定位 · 切换项目、画廊和普通会话 |
+| K093 | P11 | 选装 | `desktop/plugin-project/zx-visual-workbench/src/client.ts` | `registerPanel` | 1.8.126 · [数图首页](../../plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md)。单装 main 面板，三张原创图卡进入独立编辑器，顶栏按分类打开作品库。AI 草稿按需进入 | GalleryWelcome.tsx 与 WorkbenchGallery.tsx，沿用工作区及原编辑器，文档插件无运行时依赖 | 继承分类、原始项目与版本标识，退出首页取消列表请求，卸载释放面板 | 定位 · npm.cmd test · gallery-browser 和 studio-browser 覆盖深浅主题、检索、重试与原作续编。整机跑 --studio、--gallery |
 | K094 | P12 U03 | 选装 | `desktop/plugin-project/zx-code-workbench/src/index.ts` | `ZX_CODE_WORKBENCH_STORAGE` | 存储目录优先配置、再环境、最后宿主目录，复核项目隔离 | 代码知识项目注册 | 保留项目 ID 和独立存储 | 定位 · 两项目交叉检索并拒绝越界仓库 |
 | K095 | P12 U03 | 选装 | `desktop/plugin-project/zx-code-workbench/src/index.ts` | `ZX_CODE_WORKBENCH_PROJECTS` | 显式项目列表优先，查未授权工作区不能追加 | 代码知识项目注册 | 保留项目 ID 和独立存储 | 定位 · 两项目交叉检索并拒绝越界仓库 |
 | K096 | P12 U03 | 选装 | `desktop/plugin-project/zx-code-workbench/src/index.ts` | `ZX_CODE_WORKBENCH_REPO` | 单仓配置也锁定范围，核对切换和旧代次 | 代码知识项目注册 | 保留项目 ID 和独立存储 | 定位 · 两项目交叉检索并拒绝越界仓库 |

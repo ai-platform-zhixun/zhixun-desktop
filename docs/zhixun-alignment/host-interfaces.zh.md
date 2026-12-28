@@ -41,7 +41,7 @@
 
 | 明细 | 台账 | 归属 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| H016 | A02 P01 P07 P11 P12 P13 P14 | 宿主 | `desktop/packages/client/ui-layout/src/client/service.ts` | `selectPanel` | 工作台传主面板 ID 或 null，检查切换前未保存内容 | 面板与可选抽屉服务 | 适配服务出现、缺席和释放 | 定位 · 单装再加载抽屉，卸载后核对订阅 |
+| H016 | A02 P01 P07 P11 P12 P13 P14 | 宿主 | `desktop/packages/client/ui-layout/src/client/service.ts` | `selectPanel` | 工作台传主面板 ID 或 null，检查切换前未保存内容 | 面板与可选抽屉服务 | 适配服务出现、缺席和释放 | 定位 · 单装再加载抽屉，卸载后核对订阅。P11 · 数图顶栏经 returnToSession 调用 selectPanel(null)，核对返回主聊、还原侧栏与未发输入 |
 | H017 | A02 P01 | 宿主 | `desktop/packages/client/ui-layout/src/client/service.ts` | `panelInfo` | 原生侧栏通过 panelInfo 显示当前插件，面板卸载后释放订阅 | 智询侧栏按 main 已注册键筛选 | 保留插件身份、权限及数据，退出时撤销入口 | 定位 · 枚举主导航并检查无旧抽屉、无重复项 (`desktop/apps/web/tests/zhixun-pilot.e2e.ts`) |
 | H018 | P01 A02 | 调整 | `desktop/plugin-project/dsh-worktable/01_content/src/client/index.tsx` | `sidebar.footer.action` | 智询侧栏不再声明底部抽屉动作槽，通用宿主保持原有注册 | 智询侧栏按 main 已注册键筛选 | 保留插件身份、权限及数据，退出时撤销入口 | 定位 · 枚举主导航并检查无旧抽屉、无重复项 (`desktop/apps/web/tests/zhixun-pilot.e2e.ts`) |
 | H019 | P01 P11 P12 P13 P14 | 插件 | `desktop/plugin-project/dsh-worktable/01_content/src/client/index.tsx` | `worktableDrawer` | 智询不激活抽屉服务，独立插件按 main 注册存在与否显示 | 智询侧栏按 main 已注册键筛选 | 保留插件身份、权限及数据，退出时撤销入口 | 定位 · 枚举主导航并检查无旧抽屉、无重复项 (`desktop/apps/web/tests/zhixun-pilot.e2e.ts`) |
@@ -75,7 +75,7 @@
 | 明细 | 台账 | 归属 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | H034 | P11 | 插件 | `desktop/plugin-project/zx-visual-workbench/src/index.ts` | `session/event` | 数图订阅会话，检查项目归属和卸载释放 | 数图会话与注册桥 | 对齐项目范围和订阅释放 | 定位 · 切换项目再卸载检查事件 |
-| H035 | P11 | 插件 | `desktop/plugin-project/zx-visual-workbench/src/index.ts` | `connection.fetch.register` | 持久化路由未挂载有告警，单独验证保存 | 数图会话与注册桥 | 对齐项目范围和订阅释放 | 定位 · 切换项目再卸载检查事件 |
+| H035 | P11 | 插件 | `desktop/plugin-project/zx-visual-workbench/src/index.ts` | `connection.fetch.register` | P11 · src/host/routes.ts 的 projects-list 接收 excludeTemplateSeeds=true，gallery-workbenches-list 仅返回当前数图工作区成果 | GalleryWelcome.tsx 经 src/client/api.ts 按页签读取，沿用宿主身份和归档边界。条目走原 openProject 或 openSessionWork | 保留回执与不可变版本。错误重试，切换页签或退出终止请求，卸载按原注册释放 | 定位 · node --test tests/gallery-browser.test.mjs，指定 ZX_EDITOR_CHROMIUM，检查排除模板、排序、会话隔离、失败重试 |
 | H036 | P12 U03 | 插件 | `desktop/plugin-project/zx-code-workbench/src/index.ts` | `connection.fetch.register` | 代码服务注册 POST，核对项目边界和终止任务 | 代码知识请求接口 | 保留项目范围与请求格式 | 定位 · 用两个项目验证请求隔离 |
 | H037 | P13 U02 | 插件 | `desktop/plugin-project/zx-governance/src/index.ts` | `connection.fetch.register` | 治理 POST 要求 JSON，拒绝过大请求，检查失败不写库 | 治理面板与草稿接口 | 保持草稿权限和可选联动 | 定位 · 单装后模拟拒绝创建草稿 |
 | H038 | P13 U02 | 联动 | `desktop/plugin-project/zx-governance/src/client.tsx` | `requestDraftInitialization` | 传 prompt 并保持现有草稿，未应用时不强写 | 治理面板与草稿接口 | 保持草稿权限和可选联动 | 定位 · 单装后模拟拒绝创建草稿 |

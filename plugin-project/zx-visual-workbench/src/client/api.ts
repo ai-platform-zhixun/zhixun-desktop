@@ -124,8 +124,8 @@ export const api = {
       name: file.name, contents: btoa(binary),
     }))
   },
-  async listProjects(excludeTemplateSeeds = false): Promise<ProjectMeta[]> {
-    return unwrap<{ projects: ProjectMeta[] }>(await call('projects-list', { excludeTemplateSeeds })).projects
+  async listProjects(excludeTemplateSeeds = false, signal?: AbortSignal): Promise<ProjectMeta[]> {
+    return unwrap<{ projects: ProjectMeta[] }>(await call('projects-list', { excludeTemplateSeeds }, signal)).projects
   },
   async getProject(id: string, signal?: AbortSignal): Promise<WorkbenchDoc> {
     return unwrap<{ doc: WorkbenchDoc }>(await call('project-get', { id }, signal)).doc

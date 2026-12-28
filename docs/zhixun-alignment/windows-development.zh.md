@@ -191,3 +191,5 @@ F304 / F305 · [P15 · 九维画像打包](portrait-pack.zh.md) · 根目录 Win
 核对安装包里的八个插件与清单一致，检查文档工作台面板摘要、智询图标和四个页面标题。用隔离数据跳过登录，进入文字、表格和演示首页。Word 首页保留模板搜索和文件入口，不能出现聊天输入框或自行弹窗。按[桌面首页](desktop-home.zh.md)核对原智询头像和欢迎语。技能直达技能页，文档、人力、数图各有一个侧栏入口，进入收起侧栏，返回恢复。手动展开时当前项保持选中。抽屉只供旧包复验。重启核对启动页选项，退出后确认临时目录释放。保留旧包和用户数据，仅以实测摘要相同的程序替换快捷方式读取的文件。如其他任务已更新默认程序，先核对新文件，避免覆盖并行改动。
 
 回归命令为 `node --test apps/desktop/tests/desktop-pilot.node.test.mjs scripts/zhixun-alignment/tests/development-preview.spec.ts`。两项变更均在构建侧，不增加插件权限、宿主接口或工作台运行时依赖。
+
+P11 · K093 · [数图首页](../../plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md)。装配时核对 zx-visual-workbench 1.8.126 的客户端摘要。隔离启动后比对文档与数图三张卡片的位置和尺寸，核对趋势线、联动柱线、仪表看板三种不同图形，搜索并返回智询。使用 ZX_VISUAL_DESKTOP_INSTALLER 和 ZX_VISUAL_DESKTOP_EXPECTED_SHA256 指向同一候选，在插件目录执行 node tests/desktop-session.e2e.mjs --studio 及 --gallery，验证重启续编及会话作品。

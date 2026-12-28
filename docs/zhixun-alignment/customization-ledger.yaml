@@ -1249,8 +1249,8 @@ entries:
     targetOwner: "桌面插件"
     status: "有实现依据，验收另查"
     requirement: "从数据制作单图、图组或业务看板"
-    behavior: "单图制图会话、组件多选和看板制作入口分别组织，项目保存原始数据、作品和版本"
-    verification: "独立创建、修改、切换项目、重开并回到原版本，不能用示例覆盖员工数据"
+    behavior: "数图首页以三张独立绘制的图卡进入单图、图组和看板。最近编辑和会话作品可分别检索并续编，制作页保留原侧栏"
+    verification: "单装后从首页新建、保存、重启并按名称或分类重开，核对原版本。读取失败可重试，浏览不创建会话和作品"
     disposition: "desktop-only"
     evidence: "plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md"
     paths:
@@ -1258,6 +1258,14 @@ entries:
       - "plugin-project/zx-visual-workbench/cordis.patch.yml"
       - "plugin-project/zx-visual-workbench/src/index.ts"
       - "plugin-project/zx-visual-workbench/src/client.ts"
+      - "plugin-project/zx-visual-workbench/src/client/app/GalleryWelcome.tsx"
+      - "plugin-project/zx-visual-workbench/src/client/app/galleryWelcome.css.ts"
+      - "plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx"
+      - "plugin-project/zx-visual-workbench/src/client/api.ts"
+      - "plugin-project/zx-visual-workbench/src/host/routes.ts"
+      - "plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs"
+      - "plugin-project/zx-visual-workbench/tests/studio-browser.test.mjs"
+      - "plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs"
     plugins: ["plugin-project/zx-visual-workbench"]
   - id: "P12"
     details: [K005, K094, K095, K096, K097, K151, K158, H016, H019, H021, H036, F296]

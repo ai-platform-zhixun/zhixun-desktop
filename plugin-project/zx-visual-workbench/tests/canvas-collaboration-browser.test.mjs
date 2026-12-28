@@ -153,6 +153,12 @@ test('D2 E1 E5 I1 Q1 V1 · editable copy, live ranking, evidence, linked detail,
     assert.equal(await colored.count(),2)
     await page.getByRole('button',{name:'重做',exact:true}).click()
     assert.equal(await colored.count(),0)
+    const probe = page.locator('.vw-chat-overlay').getByRole('button',{name:'清除',exact:true})
+    const assertThemeContrast = async () => {
+      // The foreground and background both transition when the host theme changes.
+      await probe.evaluate(node=>Promise.all(node.getAnimations().map(animation=>animation.finished)))
+      assert.ok(await probe.evaluate(buttonContrast) >= 4.5)
+    }
     for(const [width,height] of [[1440,900],[1024,768],[1366,768]]){
       for(const scheme of ['dark','light']){
         await page.setViewportSize({width,height})
@@ -173,7 +179,7 @@ test('D2 E1 E5 I1 Q1 V1 · editable copy, live ranking, evidence, linked detail,
         assert.ok(toolbar.y + toolbar.height <= scene.y + 1)
         assert.ok(chart.x >= scene.x - 1 && chart.x + chart.width <= metric.x + 1)
         assert.ok(metric.x + metric.width <= scene.x + scene.width + 1, 'Resizing must keep the adjacent metric in view')
-        assert.ok(await page.locator('.vw-chat-overlay').getByRole('button',{name:'清除',exact:true}).evaluate(buttonContrast) >= 4.5)
+        await assertThemeContrast()
         if(capture) await page.locator('.vw-canvas-shell').screenshot({path:join(capture,'canvas-'+width+'-'+scheme+'.png')})
       }
     }
@@ -181,9 +187,7 @@ test('D2 E1 E5 I1 Q1 V1 · editable copy, live ranking, evidence, linked detail,
     await page.evaluate(() => {
       for(const level of ['l1','l2']) document.body.style.removeProperty('--dsw-alias-fill-'+level)
     })
-    const probe = page.locator('.vw-chat-overlay').getByRole('button',{name:'清除',exact:true})
-    await probe.evaluate(node=>Promise.all(node.getAnimations().map(animation=>animation.finished)))
-    assert.ok(await probe.evaluate(buttonContrast) >= 4.5)
+    await assertThemeContrast()
     await page.setViewportSize({width:1440,height:900})
     await block('detail').getByTitle('清除联动筛选').click()
     await records.nth(7).waitFor()

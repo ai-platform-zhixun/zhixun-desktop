@@ -1,5 +1,7 @@
 # Base customizations
 
+P11 · K093 · H016 H035. [Visual Workbench home](../../plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md) uses the existing main panel and workspace APIs. Host navigation, permissions, employee preload and base switches stay unchanged. Verify the Windows development preview under F305.
+
 English | [中文](base-customizations.zh.md)
 
 **Shared IDs.** These tables include baseline, RC2 and shared Office development entries. Query scope by ID with the [maintenance commands](maintenance.md). Field checks the pilot overlay, Config checks host allow and deny lists, and Source checks only paths and locators. The text after the dot is a regression target. Parentheses identify related test files. See [verification](verification.md) for actual coverage and results.

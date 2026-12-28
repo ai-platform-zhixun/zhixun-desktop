@@ -1,5 +1,7 @@
 # 底座定制清单
 
+P11 · K093 · H016 H035。[数图首页](../../plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md)在数图插件内部调整，沿用既有主面板选择和工作区接口。宿主导航、权限、正式预装及底座开关均未调整。按 F305 单独核验 Windows 综合开发预览。
+
 [English](base-customizations.md) | 中文
 
 **统一编号。** 下表同时收录历史底座、RC2 新增项与公共办公开发增量。首列编号可用 [维护命令](maintenance.zh.md) 查询适用范围。字段表示核对试点配置，配置表示比对宿主允许和拒绝清单，定位表示只查源码路径和定位词。点号后是行为回归目标，括号内为相关测试文件。实际覆盖和通过情况查[验收记录](verification.zh.md)。

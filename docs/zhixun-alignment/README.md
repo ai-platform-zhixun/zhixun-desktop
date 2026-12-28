@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+P11 · K093 · H016 H035 · [Visual Workbench home](../../plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md) · [PRD](../../plugin-project/zx-visual-workbench/docs/PRODUCT-REQUIREMENTS.md)
+
 A02, A04, A05, P01 · [Desktop Home and plugin navigation](desktop-home.md)
 
 P15 · [Local files 0.1.49](portrait-local-data.md)

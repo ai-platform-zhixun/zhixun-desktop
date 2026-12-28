@@ -28,7 +28,7 @@ import { galleryVariantPreview, type GalleryComponentEntry } from './galleryComp
 import { galleryExamples } from './galleryExamples'
 import { GalleryCardContent } from './GalleryCardContent'
 import { GalleryWorkPreview, type GalleryWork } from './GalleryWorkPreview'
-import { GalleryWelcome, galleryWelcomeCopy } from './GalleryWelcome'
+import { GalleryWelcome, GalleryWelcomeHeader, galleryWelcomeCopy } from './GalleryWelcome'
 import { GALLERY_WELCOME_CSS } from './galleryWelcome.css'
 import { GALLERY_CSS } from './workbenchGallery.css'
 import { CreationStudio } from './CreationStudio'
@@ -173,9 +173,10 @@ function GallerySection({ name, children, open, onToggle }: {
   )
 }
 
-export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitPrompt, onReadPrompt, onPrepareTemplatePrompt,
+export function WorkbenchGallery({ lang, onReturn, onOpenCanvas, onInsertPrompt, onSubmitPrompt, onReadPrompt, onPrepareTemplatePrompt,
   useWorkspaceHistory, navigation, renderConversation, renderStudioConversation, blockedDraftTargets }: {
   lang: Lang
+  onReturn?: () => void
   onOpenCanvas: (doc?: WorkbenchDoc) => void
   onInsertPrompt?: (sessionId: string, prompt: string) => boolean
   onSubmitPrompt?: (sessionId: string, prompt: string, expectedDraftRev?: number) => boolean
@@ -570,6 +571,8 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
   }
 
   function showEntry(): void {
+    // The home header replaces the sidebar, so restore its controls on the next editor visit.
+    setBrowseSidebar(true)
     navigateTo({ kind: 'welcome' })
   }
 
@@ -677,9 +680,9 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
   }
 
   return (
-    <div className="vw-gallery-shell" data-preview-theme={theme} data-sidebar-open={sidebarOpen} data-reviewing={reviewing}>
+    <div className="vw-gallery-shell" data-preview-theme={theme} data-sidebar-open={!welcome && sidebarOpen} data-reviewing={reviewing}>
       <style>{GALLERY_CSS + GALLERY_WELCOME_CSS}</style>
-      <aside className="vw-gallery-sidebar" id={sidebar} hidden={!sidebarOpen} data-history-open={historyOpen}>
+      {!welcome && <aside className="vw-gallery-sidebar" id={sidebar} hidden={!sidebarOpen} data-history-open={historyOpen}>
         <header className="vw-gallery-workspace">
           <button className="vw-gallery-home" type="button" aria-label={copy.title}
             onClick={showEntry}>
@@ -688,8 +691,8 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
           </button>
         </header>
         <nav className="vw-gallery-side-nav" aria-label={copy.navigation}>
-          {(welcome || studioOpen || scope.kind === 'own') ? <button className="vw-gallery-side-button vw-gallery-primary" type="button"
-            aria-current={welcome ? 'page' : undefined} aria-pressed={welcome} onClick={showEntry}>{copy.welcome}</button> : <>
+          {(studioOpen || scope.kind === 'own') ? <button className="vw-gallery-side-button vw-gallery-primary" type="button"
+            onClick={showEntry}>{copy.welcome}</button> : <>
           <button className="vw-gallery-side-button vw-gallery-primary" type="button" aria-pressed={scope.kind === 'all'}
             onClick={() => navigateTo({ kind: 'all' })}>{copy.all}</button>
           <GallerySection name={copy.templates} open={expandedMenu === 'template'} onToggle={() => toggleMenu('template')}>
@@ -728,11 +731,11 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
               {lang === 'zh' ? {chart:'图',group:'图组',board:'看板'}[kind] : {chart:'Charts',group:'Groups',board:'Dashboards'}[kind]}
             </button>)}
           </div>
-          {(welcome || scope.kind === 'own') && <button className="vw-gallery-side-button" type="button" onClick={showComposer}>
+          {scope.kind === 'own' && <button className="vw-gallery-side-button" type="button" onClick={showComposer}>
             {lang === 'zh' ? 'AI 草稿与资料' : 'AI drafts and resources'}
           </button>}
         </nav>
-        {!welcome && !studioOpen && scope.kind !== 'own' && <section className="vw-gallery-history" aria-labelledby={history}>
+        {!studioOpen && scope.kind !== 'own' && <section className="vw-gallery-history" aria-labelledby={history}>
           <h2><button id={history} className="vw-gallery-section-toggle" type="button" aria-expanded={historyOpen}
             aria-controls={historyList} onClick={() => setHistoryOpen(!historyOpen)}>
             <span>{copy.history}</span><span className="vw-gallery-section-chevron" aria-hidden="true">›</span>
@@ -761,17 +764,19 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
             })}
           </div>
         </section>}
-      </aside>
+      </aside>}
       <section aria-label={inComponents ? copy.componentDirectory : inLinkage ? copy.linkage : copy.gallery}
         className="vw-gallery-main" data-chart-library={!inChat && inComponents || undefined} data-conversation={inChat}
         data-welcome={welcome || undefined}>
-        <header className="vw-gallery-top">
+        {welcome ? <GalleryWelcomeHeader lang={lang} busy={busy} onReturn={onReturn} onCompose={showComposer}
+          onBrowse={kind => { setOwnFilter(kind); navigateTo({ kind: 'own' }) }} />
+          : <header className="vw-gallery-top">
           <button className="vw-gallery-button vw-gallery-sidebar-toggle" type="button" aria-controls={sidebar} aria-expanded={sidebarOpen}
             onClick={() => setSidebarOpen(open => !open)}>
             <span aria-hidden="true" />{sidebarOpen ? copy.collapseSidebar : copy.expandSidebar}
           </button>
-          {!sidebarOpen && !inChat && !welcome && <button type="button" className="vw-gallery-button" onClick={showEntry}>{copy.home}</button>}
-          {!inChat && !welcome && !studioOpen && <div className="vw-gallery-heading">
+          {!sidebarOpen && !inChat && <button type="button" className="vw-gallery-button" onClick={showEntry}>{copy.home}</button>}
+          {!inChat && !studioOpen && <div className="vw-gallery-heading">
             <h1 id={works}>{heading}</h1>
             {!inLinkage && <span>{inComponents ? [
               activeLibraryKind !== 'sample' && `${componentEntries.length} ${copy.componentItems}`,
@@ -784,7 +789,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
               onClick={() => showComponents()}>{copy.allComponents}</button>}
             {!inChat && (inLinkage || componentFacet === 'dataZoom') && <button className="vw-gallery-button" type="button"
               aria-pressed={inLinkage} onClick={() => inLinkage ? showComponents(undefined, 'dataZoom') : navigateTo({ kind: 'linkage' })}>{copy.linkage}</button>}
-            {!inChat && !inLinkage && !welcome && !studioOpen && <input className="vw-gallery-search" aria-label={inComponents ? copy.searchComponents : scope.kind === 'template' ? copy.searchTemplates : copy.search}
+            {!inChat && !inLinkage && !studioOpen && <input className="vw-gallery-search" aria-label={inComponents ? copy.searchComponents : scope.kind === 'template' ? copy.searchTemplates : copy.search}
               placeholder={inComponents ? copy.typeSearch : scope.kind === 'template' ? copy.searchTemplates : copy.search} type="search"
               value={inComponents ? componentSearch : search}
               onChange={event => (inComponents ? setComponentSearch : setSearch)(event.target.value)} />}
@@ -793,17 +798,17 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
               if (selecting) endPicking()
               else setSelecting(true)
             }}>{copy.selectComponents}</button>}
-            {!inComponents && !inLinkage && !inChat && !welcome && !studioOpen && <div className="vw-gallery-segment" role="group" aria-label={copy.layout}>
+            {!inComponents && !inLinkage && !inChat && !studioOpen && <div className="vw-gallery-segment" role="group" aria-label={copy.layout}>
               {(['masonry', 'grid'] as const).map(value => (
                 <button type="button" key={value} aria-pressed={layout === value} onClick={() => setLayout(value)}>
                   {copy[value]}
                 </button>
               ))}
             </div>}
-            {!welcome && !studioOpen && <button type="button" className="vw-gallery-button vw-gallery-create"
+            {!studioOpen && <button type="button" className="vw-gallery-button vw-gallery-create"
               onClick={showEntry}><span aria-hidden="true">＋ </span>{copy.create}</button>}
           </div>
-        </header>
+        </header>}
         {!inChat && inComponents && <div className="vw-gallery-library-filters">
           {!selecting && <div className="vw-gallery-segment" role="group" aria-label={copy.libraryKindLabel}>
             {libraryKinds.map(kind => <button key={kind} type="button" aria-pressed={activeLibraryKind === kind}
@@ -826,7 +831,8 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
           </div>}
           {!state && !loadError && <p className="vw-gallery-empty" role="status">{copy.loading}</p>}
           {error && !chatOpen && <p role="alert" className="vw-gallery-error">{error}</p>}
-          {welcome ? <GalleryWelcome lang={lang} singleDisabled={Boolean(loadError)} onStart={startWelcomeCreation} />
+          {welcome ? <GalleryWelcome lang={lang} singleDisabled={Boolean(loadError)} onStart={startWelcomeCreation}
+            busy={busy} workspaceId={workspaceId} canOpenSession={Boolean(navigation)} onProject={openProject} onSession={openSessionWork} />
             : scope.kind === 'studio' && studioOpen ? <CreationStudio key={scope.mode} kind={scope.mode} initial={studioDrafts.current[scope.mode]}
               lang={lang} theme={theme} onChange={doc => {studioDrafts.current[scope.mode] = doc}}
               onDone={() => {setOwnFilter(scope.mode);navigateTo({kind:'own'})}}
