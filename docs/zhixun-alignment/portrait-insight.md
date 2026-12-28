@@ -1,5 +1,9 @@
 # People Insights · Standalone insights
 
+P15 · 1.0.51 · f489e09 · K197 K199 K200 H089 H091. Feichuang retains 402 employees across 17 departments. The 36-person platform team handles cloud migration. Eight staff in Quality Control own process quality, efficiency and release review. Open priorities to inspect team commitments and handoffs.
+
+The 1.0.51 Windows standalone preview passed type checks, 268 tests and Electron checks for 17 priorities, 18 deliveries and 11 handoffs. Head-office records and photos are unchanged. No changes to the base, F305, permissions or models. Integrated desktop, Web and Linux verification remain open. Unreleased.
+
 P15 · 1.0.50 · b3096de · K197 K199 K200 H089 H091. The standalone Windows preview opens the employee roster from Home. Five units remain. Head-office records use distinct IDs with original photos and history. Flag namesakes for review and leave missing fields blank. The interface and reports omit dataset labels. Group totals cover verified staff and departments.
 
 The 1.0.50 standalone preview passed type checks, 268 tests and the Electron roster check. Verified 1,115 profiles, 62 organizations and byte equality for 346 photos. Local access only. No personal records in the archive. F305, base, default menu and model permissions are unchanged. Integrated desktop, Web, Linux production and release are pending.
