@@ -20,7 +20,7 @@ void test('custom manifests stay isolated, incomplete delivery settings fail clo
 
 void test('approved HR packages cover eleven dimensions and keep the old photo roster out of V2', async () => {
   const { validate, pins } = await import('../../package-windows-preview.mjs')
-  assert.equal(pins.views.length, 75)
+  assert.equal(pins.views.length, 84)
   for (const label of ['五因素性格测评','模拟自评','查看性格测评和协作评价','主管工作观察'])
     assert.ok(pins.views.includes(label), label)
   assert.equal(new Set(pins.views).size, pins.views.length)
@@ -30,7 +30,9 @@ void test('approved HR packages cover eleven dimensions and keep the old photo r
     assert.ok(pins.views.includes(label))
   for (const label of ['本部门同岗使用登记','专业技能差距','当日实际到岗','新老员工搭配','年度明细','年度重点事项','当日记录不全','成员名册','综合洞察'])
     assert.ok(pins.views.includes(label), label)
-  assert.equal(pins.basic.version,'1.0.70')
+  for (const label of ['长期方向','近期工作','阶段目标','所需技能','应用到组织画像','重点工作所需技能','按所需技能筛选','工作方向重复','长期方向与近期工作'])
+    assert.ok(pins.views.includes(label), label)
+  assert.equal(pins.basic.version,'1.0.71')
   for (const label of ['年轻型组织占比界线','技能登记与培养验证','差异涉及人数','对应专业评定','岗位饱和度关注线','岗位、编制与职级核对','试算仅在本次知识库会话内按部门保留'])
     assert.ok(pins.views.includes(label), label)
   assert.equal(pins.portraits,undefined)

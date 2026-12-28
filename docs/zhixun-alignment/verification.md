@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · F305 K197 K199 K200 K201 · 1.0.71 · 5828f4e / b3a612c · check-work.mjs and check-knowledge-entry.mjs verify navigation, grouping, filtering, edits, reset and department isolation. Windows RC2 integrated-5cYY0M verified both startup options, eight preinstalls and 1.0.71 in the candidate and default menu option 1. Verified five directions, thirteen initiatives, four matches for model evaluation and reset. SHA256 991772225a797ff182b2701aecaa5a7d94b6a5957cd53666629569e8f6030451. Web and Linux production remain unverified.
+
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.70 · acf5f8e · tests/knowledge.test.mjs and scripts/check-knowledge-entry.mjs cover age boundaries, threshold changes, 17 departments, periods and reset. All 309 plugin tests passed. Candidate and menu 1 verified knowledge, reviews and employee entry. Candidate also checked startup and Office. Production Web pending. 1.0.70 · integrated-3NfYhF · SHA-256 0abfadb9647b35fcb6395a4d65fb23183ea612293f18b0dba24bdeb589b5ce4e
 
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.69 · 5b105cf · verify-personality.py, employee-insight.test.mjs and check-employee.mjs cover 777 simulations, 337 protected records, five widths, mixed feedback, reports and person changes. Windows RC2 candidate and menu 1 passed with 68 UI markers and 21 skill files checked. Production Web and Linux remain unverified. 1.0.69 · integrated-Hqd774 · SHA-256 7f6b3ea6cd94f3f1c011452d9ed32776d5e651692e5bf0c16558742d2b4b60f2
