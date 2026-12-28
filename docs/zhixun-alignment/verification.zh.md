@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+P15 · 1.0.65 · F305 K197 K200 · Windows RC2 integrated-TGOthM · SHA256 938abff8fb98a14a5220a7dce4aae6979aea8c7b5603cfb4e434a8d7d3efff19。综合候选及默认菜单 1 核对 8 项预装、43 个原有标记及 4 个员工画像标记、七维、单人汇报、追问、切换员工和原组织研判。候选通过两项启动偏好和文字首页验证。插件 2da0d57，桌面预装 8acbee2fc。未发布，Web 与 Linux 待验。
+
 P15 · F305 K197 K200 · 1.0.65 · 2da0d57 · employee-insight.test.mjs 和 check-employee.mjs 核对登记缺项、任职阶段、雷达、追问及换人。Windows 独立 Electron 五档宽度、1114 名员工和 63 个组织范围只读遍历、7 项入口测试通过。综合预览单独验收。Web 与 Linux 生产待验。
 
 P15 · F305 K197 K200 · 1.0.64 · e84f0f9 · department-decisions.test.mjs 和 check-structure.mjs 区分达标、精确目标和未满足条件。Windows RC2 integrated-NbqkWD 验证启动两选项，综合候选与默认菜单 1 核实 8 项预装，智能产品部试算 11/5/4 和追问。SHA256 b1ded645e3714afa5ddc0665ce58ba20b42e324e6ec72f2c177488ad26f7b970。Web 与 Linux 生产待验。

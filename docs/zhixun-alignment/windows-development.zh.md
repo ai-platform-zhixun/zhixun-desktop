@@ -1,5 +1,7 @@
 # Windows 桌面综合预览
 
+P15 · 1.0.65 · F305 K197 K200 · Windows RC2 integrated-TGOthM · SHA256 938abff8fb98a14a5220a7dce4aae6979aea8c7b5603cfb4e434a8d7d3efff19。综合候选及默认菜单 1 核对 8 项预装、43 个原有标记及 4 个员工画像标记、七维、单人汇报、追问、切换员工和原组织研判。候选通过两项启动偏好和文字首页验证。插件 2da0d57，桌面预装 8acbee2fc。未发布，Web 与 Linux 待验。
+
 P15 · F305 K197 K200 · 1.0.65 · 2da0d57 · 从同岗登记、现岗履职和历年绩效判断内部人选、培养方向与跨部门调配条件。 共享插件 2da0d57 先合入 main 0aa0953，F305 经 scripts/zhixun-hr-preview.json 固定版本及摘要。数图无需安装。H089、H091 和宿主接口清单不变，仍为只读本机范围，无新增权限、模型调用或写回。 employee-insight.test.mjs 和 check-employee.mjs 核对登记缺项、任职阶段、雷达、追问及换人。Windows 独立 Electron 五档宽度、1114 名员工和 63 个组织范围只读遍历、7 项入口测试通过。综合预览单独验收。Web 与 Linux 生产待验。
 
 P15 · F305 K197 K200 · 1.0.64 · e84f0f9 · 组织洞察按管理层级分析人员结构、持续压力和交付情况，分开说明判断及建议。 1.0.64 · department-decisions.ts 根据授权岗位汇总和职级标准试算符合容差与岗位下限的最少转级人数。StructureReview.tsx、org-reading.ts 和 focus-reading.ts 分别展示部门建议、跨指标判断及同口径追问。 F305 继承共享插件 e84f0f9 和 scripts/zhixun-hr-preview.json。独立本地计算，无外送、人员审批或写库，缺失条件时不推算转级。宿主契约不变。 department-decisions.test.mjs 和 check-structure.mjs 区分达标、精确目标和未满足条件。Windows RC2 integrated-NbqkWD 验证启动两选项，综合候选与默认菜单 1 核实 8 项预装，智能产品部试算 11/5/4 和追问。SHA256 b1ded645e3714afa5ddc0665ce58ba20b42e324e6ec72f2c177488ad26f7b970。Web 与 Linux 生产待验。

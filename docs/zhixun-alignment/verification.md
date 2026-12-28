@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · 1.0.65 · F305 K197 K200 · Windows RC2 integrated-TGOthM · SHA256 938abff8fb98a14a5220a7dce4aae6979aea8c7b5603cfb4e434a8d7d3efff19. The candidate and default menu option 1 passed eight plugin checks, 43 existing markers and four new employee markers, seven dimensions, briefing, questions, employee switching and organization review. Both startup preferences and the document home passed on the candidate. Plugin 2da0d57, desktop pins 8acbee2fc. Unreleased. Web and Linux checks remain pending.
+
 P15 · F305 K197 K200 · 1.0.65 · 2da0d57 · employee-insight.test.mjs and check-employee.mjs cover incomplete declarations, role changes, radar comparisons, questions and switching employees. Standalone Windows Electron passed five widths. Read-only checks covered 1114 employees, 63 organization scopes and seven entry tests. The integrated preview is verified separately. Web and Linux production checks remain pending.
 
 P15 · F305 K197 K200 · 1.0.64 · e84f0f9 · department-decisions.test.mjs and check-structure.mjs distinguish acceptable ranges from exact targets and incomplete scenarios. Windows RC2 integrated-NbqkWD verified both startup options. The candidate and default menu option 1 verified eight preinstalls, the 11/5/4 scenario and follow-up answers. SHA256 b1ded645e3714afa5ddc0665ce58ba20b42e324e6ec72f2c177488ad26f7b970. Production Web and Linux remain unverified.
