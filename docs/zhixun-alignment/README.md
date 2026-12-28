@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+P15 · F305 K197 K200 · 1.0.65 · 2da0d57 · [Review internal candidates, development needs and transfer conditions using peer registrations, current assignments and annual performance.](portrait-insight.md)
+
 P15 · F305 K197 K200 · 1.0.64 · e84f0f9 · [Organization insights separate analysis from recommendations at the relevant reporting level.](portrait-insight.md)
 
 P15 · F305 K197 K200 · 1.0.63 · 42b6145 · [The insight ribbon uses the local Zhixun logo. Reading labels are vertically centered against the full analysis.](portrait-insight.md)
