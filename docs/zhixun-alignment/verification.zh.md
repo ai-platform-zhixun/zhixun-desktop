@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.58 · e5663a0 · organization-insights.test.mjs、check-local-book.mjs 和 package-windows-preview.spec.ts 覆盖 777 名员工、337 张本部照片与包内头像标识。 Windows RC2 integrated-DwU481 与默认菜单 1 均通过头像和详情返回核验，8 项预装。程序 SHA-256 为 c4debc14c8359153460fa5d5fc136370b49831978de3d13947035fb371d024ff。插件 main 合并 e16d284。Web 和 Linux 生产待验收。
+
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.57 · beaec5a · preview-hr.spec.ts 核对开发版本漂移可启动、错误数据目录拒绝，package-windows-preview.spec.ts 核对入口版本，check-local-book.mjs 校验目录、本部照片与人员归属。集团 57 个部门、1,114 人，飞泰 8 个部门、165 人。 Windows RC2 integrated-GajqNr 与菜单 1 均验证同名部门隔离、翻页返回、原主题和飞创画像。8 项预装，程序 SHA-256 为 4acc20283c269e71e265379c100fd007da1408bf63eb09a4499319a5eb697372。插件 main 合并 e7c6131。仅开发预览，Web 和 Linux 生产待验收。
 
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.55 · be8564a · preview-entry.spec.ts、preview-hr.spec.ts 和 package-windows-preview.spec.ts 验证旧库、版本及摘要偏差。飞创 435 人，智能产品部在册 22、在岗 21。 Windows RC2 integrated-SprScJ 与默认程序 SHA-256 均为 7744658e127cdc2e2394e2ddf68e11c250b0e711dd34b9c1fc2f17a212755308。8 项预装与菜单 1 已核对。插件主分支合并 563a963。本机开发验收，Web 和 Linux 生产未验收。
