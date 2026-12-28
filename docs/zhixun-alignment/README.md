@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.69 · 5b105cf · [Employees see separate simulated preferences and reviewer feedback. Shared delivery and succession evidence inform leadership decisions.](portrait-insight.md)
+
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.68 · aa22f97 · [Three cards open full-width insights. Four daily and monthly tiles open workload details. Grade settings use staffing criteria.](portrait-insight.md)
 
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.66 · fdd8999 · [Staffing now owns professional grades. Capability distinguishes self-ratings from assessments. Operations separates daily attendance from closed monthly workload.](portrait-insight.md)

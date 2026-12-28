@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · F305 K197 K199 K200 H089 H091 · 1.0.69 · 5b105cf · verify-personality.py, employee-insight.test.mjs and check-employee.mjs cover 777 simulations, 337 protected records, five widths, mixed feedback, reports and person changes. Integrated and production checks pending.
+
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.68 · aa22f97 · check-structure.mjs clicks all four tiles. package-windows-preview.spec.ts checks obsolete navigation and archives. Candidate and menu 1 verified profiles, staffing, skills and workload. The candidate also passed Office and restart checks. Production Web remains unverified. 1.0.68 · integrated-QyVsdA · SHA-256 b43e115c547a8f3aba2775ac18dd58476f11644f04c89c517217ec6457ea2713
 
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.66 · fdd8999 · organization-review.test.mjs, knowledge.test.mjs and check-structure.mjs cover grade ownership, missing attendance and charts. Standalone checks covered four widths, both themes and 17 departments. The integrated candidate reached grades and skills but the title intercepted the workload tile. Do not promote 1.0.66. Regression 98e7fee switches to staffing before checking three grade bands. 1.0.68 aa22f97 inherits the fix. Standalone regression 27987ec clicked four tiles and both links and checked return. All 303 tests passed. See the successor for integrated results. Production Web remains unverified. 1.0.66 · integrated-HePdLY · SHA-256 d6dfcc5e196578e0b42da1a4feaf65ad52e1b0f15626084b2b005510e9a35acd
