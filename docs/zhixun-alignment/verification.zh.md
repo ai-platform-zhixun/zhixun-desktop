@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+P15 · K197 K200 · 1.0.81 · 55b2df8 / 307b4f8 · tests/workbench.test.mjs 对照双入口与汇报状态，tests/organization-navigation.test.mjs 核对正文。 Chrome · Electron · 334 passed · 1 skipped · F305 / Web pending
+
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.80 · 8c3f055 / ecae25c · tests/employee-executive.test.mjs 逐人检查比较、原始分组及无考勤，tests/verify-personality.py 排除 337 名受保护人员，scripts/check-employee.mjs 检查七维、追问和切人。 P15 1.0.80 · Chrome 23 × 7 · 20 prompts · Windows Electron · F305 / Web pending
 
 P15 · F305 K197 K199 K200 K201 · 1.0.78 · d08ac36 / e1b3c39 · scripts/check-structure.mjs 调用 scripts/check-department-charts.mjs 核对首页四图、图下智询标识与分析建议、切换技能、详情往返和汇报。Windows RC2 integrated-3tVv8T 验证两种启动选项、候选和默认菜单 1 的 8 项预装及 1.0.78。332 项插件测试通过，独立窗口深浅主题与名册回归通过。SHA256 68f01cf71a1cb70bfb43fabf47c0715c0115a2f895a97038c5fb82870d9d5137。Web 与 Linux 生产待验。
