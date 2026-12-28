@@ -1,5 +1,7 @@
 # Windows 桌面综合预览
 
+K201 · 5353f83 · 1.0.39。K197 K200 H091 F305。scripts/reorganize-feichuang.py 将飞创 402 人归入 14 个直属部门。runtime/profile_queries.py 按首次入集团日期计新人，src/scope-insights.ts 显示智能产品部 20 人中 10 人为新人。 升级配套 FC14 批次，保留旧库及个人标签库。按批次隔离结果，内部调动不重置入职日期。 K201 · 插件 6688a94 的 tests/feichuang_test.py、portrait_source_test.py、profile_coverage_test.py 和 260 项测试通过。Windows RC2 integrated-rCvJyv 及快捷方式核对部门人数、50% 新人和员工归属。 仅本机开发预览，未发布。Linux 生产待验收。
+
 P15 · F305 · 1.0.38-portraits.5。302aef8 先生成两个插件包，回归脚本 c3f0c37。Windows RC2 综合候选 integrated-2iOPY9 与默认预览程序 SHA-256 均为 `315c2145d2a297971fb3a522a6680c49fd59645c1ac635c3437e73ddb0be2b11`。核对 8 项插件、办公面板摘要、四标题、智询标识、退役包禁装和人力资源摘要。隔离运行验证办公首页、表格、演示、文字无聊天框及画像九维，正常退出并释放临时目录后更新默认包并执行 --accept。保留原快捷方式、数据和 1.0.37 回退包。未发布。 又按 preview.cmd --menu 选 1 启动，核对运行进程内的画像版本、品牌和资源，正常退出后临时目录已释放。
 
 K201 · aa75450 · 1.0.37 的 src/demo-rules.ts 通过 managedPortraitKeys 只将 21 条可复用画像摘录与 15 项基础规则加入预置目录。总览、管理和引用共 36 项，员工 20 项、组织 16 项。81 条描述仅供画像追溯。 升级保留画像历史别名和规则依赖。年龄结构按本组织原文占比取值，净增保留人数。 K201 · node --test tests/portrait-tags.test.mjs 核对九维数量、前台证据和阈值。断网 Edge 检查三处目录，独立插件核对默认 36 项。 Windows RC2 开发包。仅预置目录收录范围调整，用户复制和新建的标签继续可用，未发布。
