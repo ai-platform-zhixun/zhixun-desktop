@@ -20,7 +20,7 @@ void test('custom manifests stay isolated, incomplete delivery settings fail clo
 
 void test('approved HR packages cover eleven dimensions and keep the old photo roster out of V2', async () => {
   const { validate, pins } = await import('../../package-windows-preview.mjs')
-  assert.equal(pins.views.length, 108)
+  assert.equal(pins.views.length, 115)
   for (const label of ['单月高峰不足以支持增编','暂不据此调整部门编制','暂无对应岗位和技能的评定依据','同岗仅本人登记这项能力','优先减轻兼任负担','年龄分布不能说明岗位缺人'])
     assert.ok(pins.views.includes(label), label)
   for (const label of ['员工推荐问题','用人决策','专业牵头与跨部门统筹','留岗支援与整岗调出','查看本轮画布','返回原画像','跨维度依据对照','本轮用人洞察'])
@@ -38,7 +38,9 @@ void test('approved HR packages cover eleven dimensions and keep the old photo r
     assert.ok(pins.views.includes(label), label)
   for (const label of ['本岗技能关联的重点工作','部门岗位技能中未找到同名项','训练和应用能否共用评测人员','判断依据','独立判断误报和漏报','同名记录','再定向培养','应优先补强应用岗的中级力量','内部调配后仍有长期缺口','专业评定重点'])
     assert.ok(pins.views.includes(label), label)
-  assert.equal(pins.basic.version,'1.0.75')
+  for (const label of ['直属组织洞察','当前画像只比较直属','pc-chapter','pc-units','按期率','优先为','管理人数与计划不同'])
+    assert.ok(pins.views.includes(label), label)
+  assert.equal(pins.basic.version,'1.0.76')
   for (const label of ['年轻型组织占比界线','技能登记与培养验证','差异涉及人数','对应专业评定','岗位饱和度关注线','岗位、编制与职级核对','试算仅在本次知识库会话内按部门保留'])
     assert.ok(pins.views.includes(label), label)
   assert.equal(pins.portraits,undefined)
