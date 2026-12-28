@@ -20,7 +20,7 @@ void test('custom manifests stay isolated, incomplete delivery settings fail clo
 
 void test('approved HR packages cover eleven dimensions and keep the old photo roster out of V2', async () => {
   const { validate, pins } = await import('../../package-windows-preview.mjs')
-  assert.equal(pins.views.length, 68)
+  assert.equal(pins.views.length, 75)
   for (const label of ['五因素性格测评','模拟自评','查看性格测评和协作评价','主管工作观察'])
     assert.ok(pins.views.includes(label), label)
   assert.equal(new Set(pins.views).size, pins.views.length)
@@ -30,7 +30,9 @@ void test('approved HR packages cover eleven dimensions and keep the old photo r
     assert.ok(pins.views.includes(label))
   for (const label of ['本部门同岗使用登记','专业技能差距','当日实际到岗','新老员工搭配','年度明细','年度重点事项','当日记录不全','成员名册','综合洞察'])
     assert.ok(pins.views.includes(label), label)
-  assert.equal(pins.basic.version,'1.0.69')
+  assert.equal(pins.basic.version,'1.0.70')
+  for (const label of ['年轻型组织占比界线','技能登记与培养验证','差异涉及人数','对应专业评定','岗位饱和度关注线','岗位、编制与职级核对','试算仅在本次知识库会话内按部门保留'])
+    assert.ok(pins.views.includes(label), label)
   assert.equal(pins.portraits,undefined)
   for (const label of ['组织画像','员工画像','智询洞察','人力知识库','语料管理','标签总览','知识管理','组织洞察标准','岗位快捷标签','试算确认','组织结构图','左侧导航','大连商品交易所集团画像','岗位规划年度','年度规划','人员队伍','在册','实际在岗','专业职级','组织目录','集团全员','员工花名册','默认男性头像','默认女性头像','轮岗经历','画像对话','输入当前画像的问题','智能生成中','与上月比','与去年同期比','党员分布','查看整体判断']) assert.ok(pins.views.includes(label))
   assert.ok(pins.views.every(label=>!/概览|全部信息/.test(label)))
