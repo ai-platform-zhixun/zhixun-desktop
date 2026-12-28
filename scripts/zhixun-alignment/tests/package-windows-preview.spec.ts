@@ -18,11 +18,11 @@ void test('custom manifests stay isolated, incomplete delivery settings fail clo
   assert.throws(() => mode({DSH_DESKTOP_PLUGINS_MANIFEST:''}))
 })
 
-void test('both HR pins cover all nine dimensions, the directory and roster entries, standalone insights and all interpretation resources', async () => {
+void test('both HR pins cover all nine dimensions, the leadership dashboard, knowledge base and roster, standalone insights and all interpretation resources', async () => {
   const { validate, pins } = await import('../../package-windows-preview.mjs')
-  assert.equal(pins.views.length, 12)
-  assert.equal(new Set(pins.views).size, 12)
-  for (const label of ['组织画像','员工画像','智询洞察']) assert.ok(pins.views.includes(label))
+  assert.equal(pins.views.length, 16)
+  assert.equal(new Set(pins.views).size, 16)
+  for (const label of ['组织画像','员工画像','智询洞察','人力知识库','组织名录','集团趋势','本月关注']) assert.ok(pins.views.includes(label))
   assert.ok(pins.views.every(label=>!/概览|全部信息/.test(label)))
   assert.equal(Object.keys(pins.skills).length, 21)
   for (const entry of [pins.basic, pins.portraits]) {

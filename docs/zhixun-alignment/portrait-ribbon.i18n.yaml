@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-ribbon.md
 /p15-employee-and-organization-ribbon:
-  en: 9eee8b0083654654
-  zh: 55c4e59f7b04ade9
+  en: 6829853820c17b13
+  zh: 487819d2bc0d186f
 /p15-employee-and-organization-ribbon/implementation-and-upgrade:
   en: 46c28e1e7b2d4e5e
   zh: f372de3020303058

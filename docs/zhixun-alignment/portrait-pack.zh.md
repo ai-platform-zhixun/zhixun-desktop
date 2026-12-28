@@ -1,5 +1,7 @@
 # P15 · Windows 九维画像打包
 
+P15 · K198 F305 · 1.0.40 · 插件 92859db。先离线构建基础包和本机专用头像包，再由 `scripts/zhixun-hr-preview.json` 固定两包及前后端 SHA-256。`scripts/package-windows-preview.mjs` 继续核对 21 份技能文件，在原 12 个标题上增加人力知识库、组织名录、集团趋势、本月关注。`node --test scripts/zhixun-alignment/tests/package-windows-preview.spec.ts` 覆盖两包的 16 个标题、缺项和摘要变化。预览独立目录验收后再更新默认程序并执行 `--accept`。此次改版不新增插件依赖。
+
 K201 · 5353f83 · 1.0.39。K197 K200 H091 F305。scripts/reorganize-feichuang.py 将飞创 402 人归入 14 个直属部门。runtime/profile_queries.py 按首次入集团日期计新人，src/scope-insights.ts 显示智能产品部 20 人中 10 人为新人。 升级配套 FC14 批次，保留旧库及个人标签库。按批次隔离结果，内部调动不重置入职日期。 K201 · 插件 6688a94 的 tests/feichuang_test.py、portrait_source_test.py、profile_coverage_test.py 和 260 项测试通过。Windows RC2 integrated-rCvJyv 及快捷方式核对部门人数、50% 新人和员工归属。 仅本机开发预览，未发布。Linux 生产待验收。
 
 P15 · K198 F305 · 1.0.38。先离线构建公共插件 302aef8 的普通包和本地头像包，再由 scripts/zhixun-hr-preview.json 固定两份归档与前后端摘要，保留 21 份技能文件。scripts/package-windows-preview.mjs 核对组织画像、员工画像、智询洞察和九维，不再要求两项旧概览。c3f0c37 只补验收脚本和开发说明。HR_LAYOUT=leadership 分别验两个包，头像文件和演示库留在本机。

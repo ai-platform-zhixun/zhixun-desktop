@@ -1,5 +1,7 @@
 # P15 · 人力画像本地文件
 
+P15 · K200 K201 H089 H091 · 1.0.40 · 92859db。`src/dashboard.ts` 只在 FC14 集团批次、未筛选、七家单位及人数均匹配时展示演示趋势、验收与关注。其余范围显示授权名录和在册数。2026 年 11 月在册 1,532 人，环比增加 3 人。工时饱和度 118.5%，上升 2.4 个百分点。验收 36/48 项。花名册保留 12 月 19 日快照日期，有统计值时显示对应快捷筛选。`tests/dashboard.test.mjs` 核对总量、原下钻序号、月末值、空集合与错批回退。双库、访问边界、数据结构不变。
+
 K201 · 5353f83 · 1.0.39。K197 K200 H091 F305。scripts/reorganize-feichuang.py 将飞创 402 人归入 14 个直属部门。runtime/profile_queries.py 按首次入集团日期计新人，src/scope-insights.ts 显示智能产品部 20 人中 10 人为新人。 升级配套 FC14 批次，保留旧库及个人标签库。按批次隔离结果，内部调动不重置入职日期。 K201 · 插件 6688a94 的 tests/feichuang_test.py、portrait_source_test.py、profile_coverage_test.py 和 260 项测试通过。Windows RC2 integrated-rCvJyv 及快捷方式核对部门人数、50% 新人和员工归属。 仅本机开发预览，未发布。Linux 生产待验收。
 
 P15 · H089 H091 K200 · 1.0.38。原范围查询在集团层多返回 structure。runtime/profile_queries.py 按原部门序号汇总人数，src/directory-tree.ts 保留未命名分组的索引，过滤后仍按原路径进入。目录不额外返回成员资料，失败可重试。src/decision-cards.ts 只为集团和信息科技二部补 10 月累计验收 30、3 项，依据标明演示补值。11 月分别 36、4 项。业务库只读，未新增接口、权限或写入。

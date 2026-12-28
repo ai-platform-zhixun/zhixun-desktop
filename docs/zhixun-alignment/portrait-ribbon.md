@@ -1,5 +1,7 @@
 # P15 Employee and organization ribbon
 
+P15 · K197 K201 · 1.0.40 · 92859db. In `src/Home.tsx`, Organization opens group insights, Employee opens the roster and HR Knowledge Base opens the tag catalog. `src/EntryArt.tsx` illustrates the three keyboard-accessible buttons with towers, a badge and a book. `src/OrganizationDesk.tsx` supports unit selection, expanded departments, search and the complete hierarchy. Returning restores the query. The roster uses compact navigation with a home action. Retired overview, all-information and placeholder actions remain absent. `HR_LAYOUT=ribbon` tests icon size, keyboard access, dimensions and the traditional dashboard return path.
+
 P15 · K197 · 1.0.38 (302aef8). Home.tsx opens the organization directory and switches to the roster or the AI analysis engine through three illustrated buttons. ProfileRibbon.tsx exposes insights and four organization or five employee dimensions. The classic dashboard retains a return action. This replaces the welcome preview, eleven placeholders, Overview and All information. Saved topic indices remain stable. HR_LAYOUT=ribbon checks keyboard access, labels, icons, wrapping and return at 1450, 1060 and 760 pixels. The earlier navigation below is historical.
 
 English | [中文](portrait-ribbon.zh.md)

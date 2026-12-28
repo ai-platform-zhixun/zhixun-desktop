@@ -1,5 +1,7 @@
 # 版本、覆盖范围和未决差异
 
+P15 · F305 · 人力画像 1.0.40 和 1.0.40-portraits.5，插件 92859db，承接 1.0.39 的飞创十四部。桌面开发基线仍为 0.3.0-rc.2。详见[打包与验证](portrait-pack.zh.md)和[验收记录](verification.zh.md)。仅限 Windows 开发预览。
+
 P15 · K199 F305 · [原生画像会话](portrait-chat.zh.md) · 1.0.2-portraits.5 · a95926b · 取消输入区与计算依据的“本地演示”字样。继续本地回答，无模型开关。
 
 P15 · F315 K199 H089 H090 H092 · [原生会话与本地演示](portrait-chat.zh.md) · 1.0.1-portraits.5 · 4854d9a · Windows RC2 综合预览固定本地演示，画像历史按对象隔离。无模型开关、调用或用量。未发布。
