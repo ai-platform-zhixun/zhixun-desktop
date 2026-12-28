@@ -1,5 +1,7 @@
 # Web 与桌面端版本基线
 
+P15 · K197 K198 F305 · [光影入口](portrait-insight.zh.md) · 2026-12-28。Windows RC2 构建基于 165dc8521，公共插件 88e14b9（1.0.45）。Web 本机 feat/office-history-web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，官方源码树 9b84a48b。Windows 开发预览，Web 未改，生产适用性待验。
+
 P15 · K197 K200 H089 H091 F296 F305 · [分层画像](portrait-insight.zh.md) · 2026-12-28。Windows RC2 构建基于 1e467cadd，公共插件 36e33c4（1.0.44）接续 ad3fa58（1.0.43）。Web 本机 feat/office-history-web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，官方源码树 9b84a48b。此次仅桌面开发预览，Web 无改动，浏览器与 Linux 生产环境待验。
 
 P11 · K093 · [数图首页](../../plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md) · 2026-12-28。Windows RC2 基于 5ae879851，数图 1.8.126。Web 本机 fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，官方树 9b84a48b。沿用已有宿主面板接口，Web 与 Linux 生产环境未变更。

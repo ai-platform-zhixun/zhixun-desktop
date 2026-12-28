@@ -1,5 +1,11 @@
 # People Insights · Standalone insights
 
+P15 · 1.0.45 · 88e14b9 · K197 K198 F305 · [Windows preview](portrait-pack.md)
+
+Use the second design selected by the user. Architecture, a sunlit atrium and bookshelves open the group profile, employee roster and HR knowledge base. The full buttons accept clicks and keyboard activation. Keep titles and actions as text. Small windows place the title at the bottom and hide the secondary action. Dark fallback colors preserve legibility. Both themes use one local image with the existing style lifecycle. The architecture and figures are illustrative.
+
+Keep the organization chart, navigation tree, profile drill-down and chat. H089 and H091 retain read-only access, data, server digest, identity and permissions. The desktop shortcut and sidebar mark stay unchanged. Standalone Electron checks cover six widths from 320 through 1440 pixels. Version 1.0.44 below continues to define the remaining profile behavior.
+
 P15 · 1.0.44 · 36e33c4 · K197 K199 K200 K201 H089 H091 · [Windows preview](portrait-pack.md)
 
 Leaders first review monthly changes and decide which unit to consult. The centered twin-tower title leads directly to movement, delivery and operations. Remove the earlier organization metrics and tag strip. Select a card heading to change the comparison below. The group sees seven direct units. Feichuang sees its fourteen departments. Open a department to check staffing, scheduling conflicts, independent experience and potential cover. Brief and detailed assessments follow the first group of cards. Employee profiles keep their own summary.

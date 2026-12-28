@@ -24,7 +24,7 @@ void test('approved HR packages cover eleven dimensions and keep the old photo r
   assert.equal(new Set(pins.views).size, 18)
   for (const label of ['组织结构','人员配置','组织能力','工时投入','基本信息','关键历练','能力素质','性格特点','成就信息','工作投入','敬业度'])
     assert.ok(pins.views.includes(label))
-  assert.equal(pins.basic.version,'1.0.44')
+  assert.equal(pins.basic.version,'1.0.45')
   assert.equal(pins.portraits,undefined)
   for (const label of ['组织画像','员工画像','智询洞察','人力知识库','组织结构图','左侧导航','大连商品交易所集团画像']) assert.ok(pins.views.includes(label))
   assert.ok(pins.views.every(label=>!/概览|全部信息/.test(label)))
