@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+P15 · K197 K199 K200 K201 · H089 H091 · 1.0.82 · d1504b1 / 4adbc22 · [Employee profiles show professional history by role, omit task details and highlight multi-year performance. The detail view adds peer distributions and a nine-box grid with an independent potential review.](portrait-insight.md)
+
 P15 · K197 K200 · 1.0.81 · 55b2df8 / 307b4f8 · [Employee and organization ribbons use blue stars for insights. Chat and in-page insights retain the Zhixun logo.](portrait-insight.md)
 
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.80 · 8c3f055 / ecae25c · [The employee overview brings together career history, dated performance, registered skills, personality, workload and team and company comparisons. Seven details open on demand.](portrait-insight.md)
