@@ -1,5 +1,5 @@
 {
-  "source": "ea9fbe61734657b2d3f045928c63d159fcff07f8",
+  "source": "72c0e42e207864c6c089d3ef6df55d6b94a397c4",
   "views": [
     "组织画像",
     "组织结构",
@@ -108,7 +108,14 @@
     "暂无对应岗位和技能的评定依据",
     "同岗仅本人登记这项能力",
     "优先减轻兼任负担",
-    "年龄分布不能说明岗位缺人"
+    "年龄分布不能说明岗位缺人",
+    "直属组织洞察",
+    "当前画像只比较直属",
+    "pc-chapter",
+    "pc-units",
+    "按期率",
+    "优先为",
+    "管理人数与计划不同"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -134,11 +141,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.75",
-    "sha256": "0dc6647dcb8ab534e657c7d8422e450f611f6e6523149c474be23ca1f6c0941c",
+    "version": "1.0.76",
+    "sha256": "c9d48589ef1f3c034c8a3aba3d5661756f0ba966a5d725e5cdc3e08fa055e518",
     "files": {
-      "dist/client.js": "9dc20b57a2fe38ff7687fc045f4f37d013c5b512946307165d16bac7af1e8796",
-      "dist/index.js": "0e63da2da5599cf8f86602869e188dad6e34708dd19b06eacb64074dcd3eb5b1"
+      "dist/client.js": "6cbb7f3f9b47cbe5f24b74deb2c1ad02ca29f21e0f80240309f745c32e9d893d",
+      "dist/index.js": "a2be5a2ea415cebd9524f4de75250935db6cb7d4163adfdafdd0e82b8f17ec3e"
     }
   }
 }

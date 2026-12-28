@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+P15 · F305 K197 K199 K200 K201 · 1.0.76 · 72c0e42 / e9ffc4b · [Group and Feichuang profiles compare direct children only.](portrait-insight.md)
+
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.75 · ea9fbe6 / 4a08434 · [Staffing, delegation and development decisions distinguish age, isolated adoption and delays from evidence of need or competence.](portrait-insight.md)
 
 P15 · F305 K197 K199 K200 K201 · 1.0.73 · a5b1882 / 5c830c6 · [Priority insights explain staffing decisions and keep counts in expandable evidence.](portrait-insight.md)
