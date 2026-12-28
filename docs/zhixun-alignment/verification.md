@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.62 · 39457b1 · knowledge.test.mjs checks staffing bands and gaps. check-knowledge-entry.mjs covers templates, role review, local JD import, department isolation and undo.  Windows RC2 integrated-YxUjUH and menu option 1 passed the standards, tag rules and grade checks. Eight plugins verified. SHA-256 160617f70524953d720f09269d61a53d8373b6f9aa4f68304476bb93dd918ec5. Plugin main merge a2bccec. Web and Linux production remain unverified.
+
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.62-rc.1 · c2343c0 · check-structure.mjs verifies both paths, a single target, themes and four widths. Windows RC2 integrated-iAqfEH and menu option 1 verified eight preinstalls and 10/6/4 targets versus 12/4/4 actuals. SHA256 e460c1a49d7a89f35d6bec8decc8b4e6d878fbe4460dc7427741affe0b371039. Production Web and Linux remain unverified.
 
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.60 · 2a3f847 · check-knowledge-entry.mjs covers direct access to 36 tags, five modules, corpus search and return. tag-demo-check.mjs checks publishing, tasks and results.  Windows RC2 integrated-bp685W and menu option 1 opened the tag overview and kept the corpus query after role lookup. Eight plugins verified. SHA-256 60911310b9e893b4313cfb7e663c7c3690c2baef744dad9172cd1e446e2d072f. Plugin main merge 71d2551. Web and Linux production remain unverified.

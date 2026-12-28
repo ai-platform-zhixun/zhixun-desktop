@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.62 · 39457b1 · knowledge.test.mjs 检查分档与缺口。check-knowledge-entry.mjs 检查切换模板、核对岗位、JD 解析、部门隔离和应用撤回。 Windows RC2 integrated-YxUjUH 与菜单 1 均通过知识管理、标签规则和智能产品部职级核验。8 项预装。SHA-256 为 160617f70524953d720f09269d61a53d8373b6f9aa4f68304476bb93dd918ec5。插件 main 合并 a2bccec。仅本机开发验收，Web 和 Linux 生产待验。
+
 P15 · F305 K197 K199 K200 H089 H091 · 1.0.62-rc.1 · c2343c0 · check-structure.mjs 验证双入口、单一目标、两种主题和四种宽度。Windows RC2 integrated-iAqfEH 与默认菜单 1 核对 8 项预装及智能产品部初中高 10/6/4 对 12/4/4。程序 SHA256 e460c1a49d7a89f35d6bec8decc8b4e6d878fbe4460dc7427741affe0b371039。Web 与 Linux 生产待验。
 
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.60 · 2a3f847 · check-knowledge-entry.mjs 检查首页直达 36 个标签、五个模块、语料查询及返回。tag-demo-check.mjs 验证发布、任务和结果。 Windows RC2 integrated-bp685W 与菜单 1 均从欢迎页直达标签总览，查岗返回后保留语料搜索。核对 8 项预装。SHA-256 为 60911310b9e893b4313cfb7e663c7c3690c2baef744dad9172cd1e446e2d072f。插件 main 合并 71d2551。仅本机开发验收，Web 和 Linux 生产待验。
