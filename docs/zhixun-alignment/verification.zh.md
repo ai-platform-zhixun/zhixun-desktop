@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+P15 · K197 K200 K201 · 1.0.88 · 065360a / d8b941b · tests/organization-insights.test.mjs、scripts/check-department-charts.mjs 和 scripts/check-knowledge-entry.mjs 核查分界、缺月、首页与详情、知识库。独立 Electron 与 350 项测试通过。整机和生产 Web 待验。
+
 P15 · K197 K200 · 1.0.87 · 57cfea7 / 4b28b6f · tests/work-priorities.test.mjs、scripts/check-structure.mjs 和 scripts/check-peers.mjs 核查第三卡无提醒，前两卡提醒与明细跳转保留。54 项测试与 Windows 独立 Electron 验证通过，综合包及生产 Web 待验。
 
 P15 · F305 K197 K200 K201 · 1.0.85 · 0c02577 / e620abb · tests/organization-insights.test.mjs、scripts/check-department-charts.mjs 核对筛选、连续性、箭头与首页详情一致。350 项通过，独立 Electron 四种宽度通过。Windows RC2 综合候选包 fcdbbfe15beb 通过包内摘要及智能产品部排名、详情回跳验收。 生产 Web 待验。

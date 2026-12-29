@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+P15 · K197 K200 K201 · 1.0.88 · 065360a / d8b941b · [The Intelligent Product Department flags the highest 10% of saturation rates for workload review.](portrait-insight.md)
+
 P15 · K197 K200 · 1.0.87 · 57cfea7 / 4b28b6f · [Only the workforce and operations cards show alerts on the first row of an organization profile.](portrait-insight.md)
 
 P15 · F305 K197 K200 K201 · 1.0.85 · 0c02577 / e620abb · [The operations card shows monthly and year-to-date saturation, differences from group averages and group rank.](portrait-insight.md)

@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · K197 K200 K201 · 1.0.88 · 065360a / d8b941b · tests/organization-insights.test.mjs, scripts/check-department-charts.mjs and scripts/check-knowledge-entry.mjs cover boundaries, gaps, shared results and knowledge settings. Standalone Electron and 350 tests passed. Integrated desktop and production Web pending.
+
 P15 · K197 K200 · 1.0.87 · 57cfea7 / 4b28b6f · tests/work-priorities.test.mjs, scripts/check-structure.mjs and scripts/check-peers.mjs verify alerts only on the first two cards and navigation to details. 54 tests and standalone Windows Electron checks passed. Integrated installer and production Web pending.
 
 P15 · F305 K197 K200 K201 · 1.0.85 · 0c02577 / e620abb · tests/organization-insights.test.mjs and scripts/check-department-charts.mjs verify cohort, persistence, arrows and consistent detail findings. 350 tests and four Electron widths passed. Windows RC2 candidate fcdbbfe15beb passed archive, ranking and detail navigation checks. Production Web pending.
