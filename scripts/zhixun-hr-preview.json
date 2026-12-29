@@ -1,5 +1,5 @@
 {
-  "source": "f1b1c96eda2bed9d2a9988eae70f5947b84f1f05",
+  "source": "4adefb9e0e58d0e4b9a9cee1e69f324d8ac61442",
   "views": [
     "组织画像",
     "组织结构",
@@ -172,7 +172,15 @@
     "ca-heat",
     "ca-section",
     "ca-extract",
-    "熟练及以上人数目标"
+    "熟练及以上人数目标",
+    "智能应用",
+    "标签找人",
+    "人才对比",
+    "满足全部",
+    "满足任一",
+    "共同登记技能",
+    "只看差异",
+    "在本部门选人"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -198,11 +206,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.97",
-    "sha256": "5a05e462f2286e591f5012fe6d41ee677548f3bbb1e290365124102bdae0b6fa",
+    "version": "1.0.98",
+    "sha256": "eb1c8eb80f180db23177083b7885c8dfda3cf950c2c82eb8e1b89f7de67684d1",
     "files": {
-      "dist/client.js": "4aae9f3da98467a6c8c6d36f2a8b5891a03d5b3049d7e407f7d7eb74510ed34e",
-      "dist/index.js": "25a4707553c71072715cd7bf862ecd4cb108aefd889b6832bb48387d04630812"
+      "dist/client.js": "094b0cf22d1477efec067f60a89ca45965a5a696d9f755874be84cc97a131b7b",
+      "dist/index.js": "eb122bf35c4474187c7ca24f78514d84e4c06f7e910448d5e9bd7d0e31fb88ec"
     }
   }
 }

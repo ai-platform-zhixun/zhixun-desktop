@@ -1,5 +1,7 @@
 # Verification log
 
+P15 K204 · H089 · F305 · 1.0.98 · 4adefb9 · Standalone, Windows candidate and default menu checks cover 22 employees in the intelligent products department. The job and Python filters match 7 with both and 18 with either. Select and replace people, show differences, go back and reset scope. HR tests passed 357 and skipped 5. Narrow and dark views were checked in the standalone window. Four additional checks passed with local data. Windows development preview only. Web and Linux production acceptance remain pending. Windows RC2 SHA-256 6397e5a5088e01a3907b5e9a9f1db96569529fcc506dce64497d3b1b6a48d62a
+
 F305 · P15 · K197 K200 K201 · 1.0.97 · 26eca83 / f1b1c96 · tests/capability-panels.test.mjs, scripts/check-staff.mjs and scripts/check-department-charts.mjs check eight panels, skill selection, a LoRA target of three, identical extracted charts and advice, reset and return. 26eca83 main 356 tests · f1b1c96 Windows 358 tests · Electron 4 widths · Windows RC2 F305 SHA256 a243028262000fddec271ee2e134927b82388d375e862f6e62293c279b90a8da · Web / Linux pending
 
 F305 · P15 · K197 K200 K201 · 1.0.96 · 1350927 / f501f97 · tests/assessment-report.test.mjs and tests/employee-executive.test.mjs check group boundaries, equal scores with different bands and wording. scripts/check-employee.mjs checks cards, chart and health text. Verified 777 records and 24 employee views. Chrome 24 / 7 widths · 1350927 main 354 + 5 · f501f97 Windows 356 + 8 · RC2 F305 SHA256 2d7f2cd2c34549b8bc67dd3268c9361b33f079dc92accdf7ddba5fd576521190 · Web / Linux pending

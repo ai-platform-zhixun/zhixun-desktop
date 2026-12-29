@@ -20,7 +20,7 @@ void test('custom manifests stay isolated, incomplete delivery settings fail clo
 
 void test('approved HR packages cover eleven dimensions and keep the old photo roster out of V2', async () => {
   const { validate, pins } = await import('../../package-windows-preview.mjs')
-  assert.equal(pins.views.length, 172)
+  assert.equal(pins.views.length, 180)
   for (const label of ['单月高峰不足以支持增编','暂不据此调整部门编制','暂无对应岗位和技能的评定依据','同岗仅本人登记这项能力','优先减轻兼任负担','年龄分布不能说明岗位缺人'])
     assert.ok(pins.views.includes(label), label)
   for (const label of ['员工推荐问题','用人决策','专业牵头与跨部门统筹','留岗支援与整岗调出','查看本轮画布','返回原画像','跨维度依据对照','本轮用人洞察'])
@@ -50,7 +50,9 @@ void test('approved HR packages cover eleven dimensions and keep the old photo r
     assert.ok(pins.views.includes(label), label)
   for(const label of ['集团同班制','训练和应用能否共用评测人员','本月跃升'])assert.ok(!pins.views.includes(label))
   for(const label of ['pf-review','人员稳定与构成','有效经办授权下限','新老人员搭配','分析与标准'])assert.ok(pins.views.includes(label),label)
-  assert.equal(pins.basic.version,'1.0.97')
+  assert.equal(pins.basic.version,'1.0.98')
+  for (const label of ['智能应用','标签找人','人才对比','满足全部','满足任一','共同登记技能','只看差异','在本部门选人'])
+    assert.ok(pins.views.includes(label), label)
   for (const label of ['人力数据查询','生成图表','上报文件生成','通用工具','自动问数并生成','zx-office:quarterly'])
     assert.ok(pins.views.includes(label), label)
   for (const label of ['年轻型组织占比界线','技能登记与能力标准','能力水平分布','战略能力储备','关键能力集中度','ca-heat','ca-section','ca-extract','熟练及以上人数目标','差异涉及人数','对应专业评定','岗位饱和度关注线','岗位、编制与职级核对','试算仅在本次知识库会话内按部门保留'])

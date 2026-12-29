@@ -1,5 +1,7 @@
 # Web 与桌面端版本基线
 
+2026-12-29 · P15 K204 · H089 · F305 · 1.0.98 · 4adefb9 · [人力智能应用](portrait-insight.zh.md) · Windows RC2 构建基线 1b437f749，公共插件 4adefb9，独立候选 integrated-0rOnFZ。Web 当前检出 feat/office-history-web fb22d56970f8，跟踪 origin/release-0.0.1 c9d271c4ca7b，DSH 9c4c950c8036，官方源码树 9b84a48b0231。本次只更新人力插件与 Windows 开发预览。Web 本机 verify:dsh、582 项测试、类型检查及不落盘的 Vite 构建通过。未改 Web 或 Linux 服务端，生产待验收。
+
 2026-12-29 · F305 · P15 · K197 K200 K201 · 1.0.97 · 26eca83 / f1b1c96 · [组织能力联动](portrait-insight.zh.md) · Windows RC2 1b437f749，GitHub 桌面主线 a3254d7，插件主线 26eca83，Windows f1b1c96 保留季度报告。Web 本地 fb22d56970f87a2e3efe4ce6138ecd5c56ddefa4，origin/release-0.0.1 c9d271c4ca7b4921489c765f951e9dcf726fefc5，DSH 9c4c950c8036b934b7681d5f11bc38f7bd115069，官方源码树 9b84a48b023148cdd088045346d0829b2f43b9cd。本次未调整 Web 集成，Linux 生产待验收。
 
 2026-12-29 · P15 K202 · P07 K203 · H093 · F305 · 1.0.95 / 0.30.22 · 9c8e3cf · [人力季度报告](portrait-insight.zh.md) · Windows RC2 构建基线 f74a7e8fe，公共插件 9c8e3cf，独立候选 integrated-84fJyF。Web 本机 feat/office-history-web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，官方源码树 9b84a48b。办公配套包 verify:web 已通过，季度报送只接入 Windows 开发预览，Linux 生产待验收。顾及并行开发，预览固定已核验的本地产物，插件备份只含本轮源码改动。
