@@ -1,14 +1,24 @@
 # Zhixun customizations
 
+P15 · F305 K197 K200 K201 · 1.0.85 · 0c02577 / e620abb · [The operations card shows monthly and year-to-date saturation, differences from group averages and group rank.](portrait-insight.md)
+
 F305 · P15 · K197 K199 K200 K201 · H089 H091 · 1.0.84 · 76dd903 / 80a4a4e · [The pinned employee card pairs a portrait with personal and appointment facts. The full record enlarges the photo. The workload chart labels each month and the skill cloud filters by registered proficiency.](portrait-insight.md)
+
+P15 · K197 K200 K201 · 0df590c · [The Intelligent Product Department and each of its four dimensions open with a brief. Only flagged items carry advice.](portrait-insight.md)
+
+P15 · K197 K200 K201 · a523beb · [The Intelligent Product Department shows current issues below three cards and labels dimension four Work Input.](portrait-insight.md)
 
 P15 · K197 K199 K200 K201 · H089 H091 · 1.0.83 · 39b4215 / 0f4f9b8 · [A fixed employee header stays above six cards for career, performance, workload, skills, personality and engagement. Each opens its detail view. Suggested questions start a conversation and update the analysis.](portrait-insight.md)
 
 P15 · K197 K199 K200 K201 · H089 H091 · 1.0.82 · d1504b1 / 4adbc22 · [Employee profiles show professional history by role, omit task details and highlight multi-year performance. The detail view adds peer distributions and a nine-box grid with an independent potential review.](portrait-insight.md)
 
+P15 · K197 K200 K201 · 99b638b · [Department insights pair a chart with each decision and show sustained workload names on request.](portrait-insight.md)
+
 P15 · K197 K200 · 1.0.81 · 55b2df8 / 307b4f8 · [Employee and organization ribbons use blue stars for insights. Chat and in-page insights retain the Zhixun logo.](portrait-insight.md)
 
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.80 · 8c3f055 / ecae25c · [The employee overview brings together career history, dated performance, registered skills, personality, workload and team and company comparisons. Seven details open on demand.](portrait-insight.md)
+
+P15 · K197 K200 · 428ba83 · [Work insights show one decision and recommendation before supporting records.](portrait-insight.md)
 
 P15 · F305 K197 K199 K200 K201 · 1.0.78 · d08ac36 / e1b3c39 · [Department insights show four figures, analysis, advice and detail links.](portrait-insight.md)
 

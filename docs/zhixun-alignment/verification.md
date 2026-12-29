@@ -1,14 +1,24 @@
 # Verification log
 
+P15 · F305 K197 K200 K201 · 1.0.85 · 0c02577 / e620abb · tests/organization-insights.test.mjs and scripts/check-department-charts.mjs verify cohort, persistence, arrows and consistent detail findings. 350 tests and four Electron widths passed. Windows RC2 candidate fcdbbfe15beb passed archive, ranking and detail navigation checks. Production Web pending.
+
 F305 · P15 · K197 K199 K200 K201 · H089 H091 · 1.0.84 · 76dd903 / 80a4a4e · tests/employee-visuals.test.mjs checks periods, layout and demo scope. scripts/check-employee.mjs checks identity, workload, skills, records and dialogue. Windows checks cover eight preload versions, document entry, both startup preferences and cleanup. Chrome 24 × 7 · 6 + 20 prompts · Electron · 347 passed · Windows RC2 F305 SHA256 4c2673d46882cede6e1eeaf90693678b9e674e53dd54dd304808fc4ecec2c0e5 · Web / Linux pending
+
+P15 · K197 K200 K201 · 0df590c · tests/organization-insights.test.mjs, scripts/check-structure.mjs and scripts/check-department-charts.mjs verify changed tags, five briefs, chart-only normal findings and shared analysis. 54 tests and isolated Electron checks passed. Integrated desktop and production Web pending.
+
+P15 · K197 K200 K201 · a523beb · tests/organization-insights.test.mjs, scripts/check-department-charts.mjs and scripts/check-knowledge-entry.mjs cover 35 month-end peers, rules, cards and shared evidence. 54 tests and isolated Electron checks passed. Integrated desktop and production Web pending.
 
 P15 · K197 K199 K200 K201 · H089 H091 · 1.0.83 · 39b4215 / 0f4f9b8 · tests/employee-file.test.mjs and tests/employee-cards.test.mjs cover records, periods and skills. scripts/check-employee.mjs verifies all six cards, details and report mode. Chrome 24 × 7 · 6 + 20 prompts · Electron · 345 passed · F305 / Web pending
 
 P15 · K197 K199 K200 K201 · H089 H091 · 1.0.82 · d1504b1 / 4adbc22 · tests/employee-performance.test.mjs checks gaps and transfers. tests/product-employee-scenarios.test.mjs covers 22 people, 20 prompts and task detail exclusion. Chrome 24 × 7 · Electron · 338 passed · F305 / Web pending
 
+P15 · K197 K200 K201 · 99b638b · Plugin 99b638b passed 52 regression cases. Windows standalone Electron checks in scripts/check-department-charts.mjs, check-knowledge-entry.mjs and check-peers.mjs cover charts, standards, hidden names in reports and direct children. Integrated and production checks remain open.
+
 P15 · K197 K200 · 1.0.81 · 55b2df8 / 307b4f8 · tests/workbench.test.mjs checks both entry points and report mode. tests/organization-navigation.test.mjs checks headings. Chrome · Electron · 334 passed · 1 skipped · F305 / Web pending
 
 P15 · F305 K197 K199 K200 K201 H089 H091 · 1.0.80 · 8c3f055 / ecae25c · tests/employee-executive.test.mjs covers comparisons, original grades and missing periods. tests/verify-personality.py excludes 337 protected records. scripts/check-employee.mjs checks all tabs, follow-up and person changes. P15 1.0.80 · Chrome 23 × 7 · 20 prompts · Windows Electron · F305 / Web pending
+
+P15 · K197 K200 · 428ba83 · tests/work-priorities.test.mjs, scripts/check-work.mjs and check-peers.mjs cover priority, reopening, edited plans and direct-child links. Twenty tests and standalone Windows Electron passed. Integrated and production checks remain pending.
 
 P15 · F305 K197 K199 K200 K201 · 1.0.78 · d08ac36 / e1b3c39 · scripts/check-structure.mjs calls scripts/check-department-charts.mjs to verify all four figures, logo, analysis and advice below each chart, skill selection, detail returns and report mode. Windows RC2 integrated-3tVv8T verified both startup options, eight preinstalls and 1.0.78 in the candidate and default menu option 1. 332 plugin tests, both themes and roster regression passed. SHA256 68f01cf71a1cb70bfb43fabf47c0715c0115a2f895a97038c5fb82870d9d5137. Production Web and Linux remain unverified.
 
