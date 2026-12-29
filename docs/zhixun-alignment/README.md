@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+F305 · P15 · K197 K200 K201 · 1.0.103 · 7e46e89 / 9db583a · [Employee overview and presentation default to three columns and two rows. The first row covers experience, performance and workload. The second covers skills, personality and engagement.](portrait-insight.md)
+
 P15 K204 · H089 · F305 · 1.0.102 · 78d28f2 · [The profile ribbon separates seven employee apps and three organization apps. Zoom at the top right scales the entire HR workbench.](portrait-insight.md)
 
 F305 · P15 · K197 K200 K201 · 1.0.101 · 73a19f7 / 70dd9b7 · [Organization prompts follow the current findings. Compare direct units at group level, direct departments at company level and roles within a department.](portrait-insight.md)

@@ -1,5 +1,7 @@
 # Verification log
 
+F305 · P15 · K197 K200 K201 · 1.0.103 · 7e46e89 / 9db583a · Run node scripts/portrait-electron.mjs with HR_LAYOUT=employee-review. The checkEmployeeGrid test in scripts/check-employee.mjs measures six cards and checks both layout switches. Also verify switching employees, presentation and returning from details. 24 profiles · 11 viewport checks · 7e46e89 main 363 tests · 9db583a Windows 377 tests · preview 8 tests · RC2 F305 SHA256 7b2ca861c02a0514d0f00e51af8e1f6af53b9178087db5cb79e392f8767526b4 · Web 582 tests, typecheck and Vite in-memory build passed · Linux production pending
+
 P15 K204 · H089 · F305 · 1.0.102 · 78d28f2 · Standalone Electron, the Windows candidate and menu option 1 exercised four tabs, both zoom limits, detail navigation at 90% and 125%, retained zoom across pages and retained comparison selections. All 377 plugin tests passed. Standalone Electron also covered a narrow dark window. This is a Windows development preview. Web production remains unverified. Windows RC2 SHA-256 82b05f6325a5407c59b976913f9b7c24102223a8bce70f54ef62b048e3476201
 
 F305 · P15 · K197 K200 K201 · 1.0.101 · 73a19f7 / 70dd9b7 · tests/org-dialogue.test.mjs, scripts/check-org-dialogue.mjs, check-peers.mjs and check-structure.mjs verify scope, questions, charts, axis spacing, follow-up, replay and return. 73a19f7 main 363 tests · 70dd9b7 Windows 373 tests · Electron + Windows three scopes · Windows RC2 F305 SHA256 7ac9c574358936ff80f7dc65fc1ca9f97ad01b2653ff551ff7a1eef4465c8d1a · Web / Linux pending

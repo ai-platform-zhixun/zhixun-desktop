@@ -1,5 +1,5 @@
 {
-  "source": "78d28f2a309d687986b495b8a9c56095e953de7b",
+  "source": "9db583a891005ea00ccea5d190ff3b6e52b26e6f",
   "views": [
     "组织画像",
     "组织结构",
@@ -217,7 +217,11 @@
     "人力工作台缩放比例",
     "zx-hr-profile.view.zoom",
     "hr-zoom",
-    "pr-leading"
+    "pr-leading",
+    "ec-layout",
+    "data-columns",
+    "三列两行",
+    "两列三行"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -243,10 +247,10 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.102",
-    "sha256": "696885f53de53822e575556ae26ea9e64fe70b3c1e6af34c3bd40c25ed960ae7",
+    "version": "1.0.103",
+    "sha256": "6014d7bacd85b85225ed1433d409df2be2847d238f7a359c0bd69b14d7084277",
     "files": {
-      "dist/client.js": "8bdaa6bcc4d0953e6bd539d5b018097c6d7242ba4c4fd640639fe2fab5c8e978",
+      "dist/client.js": "31b438053bc9e0a2c03bb641f5812ac32bc0052617a9f182b51a9252c6accc05",
       "dist/index.js": "d8ad6ad366e741603e87a6e48f277e48db8e51694e6012b92b08562137f4f374"
     }
   }
