@@ -1,5 +1,7 @@
 # P15 · Windows 人力画像打包
 
+P15 · K197 K199 K200 K201 · H089 H091 · 1.0.83 · 39b4215 / 0f4f9b8 · 员工基本信息常驻顶部，履历、绩效、投入、技能、性格和敬业度六卡直达详情。卡下问题打开员工对话并更新分析。 公共插件 plugins/zx-hr-profile 的 src/EmployeeCards.tsx 默认两列，宽屏可选三列。src/EmployeeFile.tsx 展示完整档案。runtime/portrait_v2.py 的 v2_leader_employee 提供 file 和 cards，src/ProfileDialogue.tsx 按员工隔离问题与等待状态。 保持七维编号、独立运行、H089 H091 权限和名册隔离。测评同版比较，敬业度按 360 与领导评价各半演示。补充库缺失降级，少于五人不排名。底座和 F305 预装不变。 tests/employee-file.test.mjs、tests/employee-cards.test.mjs 验证档案、月份和技能。scripts/check-employee.mjs 核对六卡、详情与汇报。 Chrome 24 × 7 · 6 + 20 prompts · Electron · 345 passed · F305 / Web pending
+
 P15 · K197 K199 K200 K201 · H089 H091 · 1.0.82 · d1504b1 / 4adbc22 · 员工画像收起事务记录，按任职阶段展示专业经历。首页突出绩效持续性，成就信息展示同年分布与独立潜力九宫格。 公共插件 plugins/zx-hr-profile 的 runtime/portrait_v2.py 在 v2_leader_employee 返回 employeeContext.performance。src/employee-performance.ts 要求同标准三年优秀才标持续高绩效。src/EmployeePerformance.tsx 与 src/employee-review.ts 共用原岗、跨岗及现岗判断。 保持独立安装、H089 H091 查询权限和资料名册隔离。只读 E53，E56 演示盘点可选，缺任一轴不定位。未改底座、F305 预装或宿主协议。 tests/employee-performance.test.mjs 验证断年和跨岗，tests/product-employee-scenarios.test.mjs 验证全组 22 人、20 个问题与任务明细隔离。 Chrome 24 × 7 · Electron · 338 passed · F305 / Web pending
 
 P15 · K197 K200 · 1.0.81 · 55b2df8 / 307b4f8 · 员工和组织画像的顶部智询洞察恢复蓝色双星，智询对话按钮及正文洞察沿用智询 Logo。 公共插件 plugins/zx-hr-profile/src/ProfileRibbon.tsx 的首维使用 Charts.tsx 的 sparkle，正文保留 InsightLogo.tsx。 沿用原导航权限和独立安装方式。仅调整插件内图形，底座、宿主接口、F305 预装及数据不变。 tests/workbench.test.mjs 对照双入口与汇报状态，tests/organization-navigation.test.mjs 核对正文。 Chrome · Electron · 334 passed · 1 skipped · F305 / Web pending
