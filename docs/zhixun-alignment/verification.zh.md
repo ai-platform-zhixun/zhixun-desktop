@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+P15 K202 · P07 K203 · H093 · F305 · 1.0.95 / 0.30.22 · 9c8e3cf · Windows 候选核对自动填报的 289 段、9 表、247 格，修改正文和表格后保存，从最近文件重开。菜单选项 1 再验生成和打开。 人力 349 项通过、5 项跳过。办公 467 项通过、2 项跳过。仅本机预览，未接企业数据源，未自动报送。Linux 生产待验收。 Windows RC2 SHA-256 0aaeb2f07fa1c5065ccbcaa46bd3ba588000e9edf071b5258047174369b96c3a
+
 F305 · P15 · K197 K200 K201 · 1.0.94 · c78217a / 33db277 · tests/organization-insights.test.mjs 和 scripts/check-staff.mjs 覆盖 22 人、20 名专业人员、按岗联动、新人下限 65% 和授权 2 人引发两项关注、首页图文一致及恢复推荐值。 352 tests passed · Electron 4 widths · Windows RC2 F305 SHA256 8bc2ebb799008ca99f46fd23ba8568ac3ae3d0ce293a534354fd2acb05850063 · Web / Linux pending
 
 F305 · P15 · K197 K200 K201 · 1.0.93 · 1a1da80 / 9b4e4f2 · tests/assessment-report.test.mjs 检查数据错配。scripts/check-employee.mjs 核对四章、三项心理健康、价值观和建议。实测 777 组合成数据、4 种宽度下 68 次定位及 Windows 候选与菜单入口。 Chrome 24 profiles / 7 widths · 352 + 8 passed · Windows RC2 F305 SHA256 31a18f5025ae41c990fddc581b1c356e88ad8cb8f81f60c06c32271f42ffface · Web / Linux pending

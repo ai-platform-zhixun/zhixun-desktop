@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+P15 K202 · P07 K203 · H093 · F305 · 1.0.95 / 0.30.22 · 9c8e3cf · [HR home and profile tools generate the quarterly securities firm HR report. Word can create a blank copy independently.](portrait-insight.md)
+
 F305 · P15 · K197 K200 K201 · 1.0.94 · c78217a / 33db277 · [Eight staffing topics in four groups for the Intelligent Products department. The insights page shares each flagged chart, assessment and recommendation with its detail view.](portrait-insight.md)
 
 F305 · P15 · K197 K200 K201 · 1.0.93 · 1a1da80 / 9b4e4f2 · [Employee personality details follow pages 1–11 of the assessment. Four sections cover evaluation, distinctive traits, abilities and motivation. The mental health link opens all three scales with individual scores, bands and descriptions.](portrait-insight.md)

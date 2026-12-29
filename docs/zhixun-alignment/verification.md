@@ -1,5 +1,7 @@
 # Verification log
 
+P15 K202 · P07 K203 · H093 · F305 · 1.0.95 / 0.30.22 · 9c8e3cf · Windows candidate checks cover 289 paragraphs, nine tables and 247 cells, editing body and table, saving and reopening from Recent. Menu option 1 verifies generation and opening again. HR passed 349 tests with five skipped. Office passed 467 with two skipped. Local preview only. No enterprise data connection or submission. Linux production remains unverified. Windows RC2 SHA-256 0aaeb2f07fa1c5065ccbcaa46bd3ba588000e9edf071b5258047174369b96c3a
+
 F305 · P15 · K197 K200 K201 · 1.0.94 · c78217a / 33db277 · tests/organization-insights.test.mjs and scripts/check-staff.mjs cover 22 registered staff, 20 professionals, job filtering, two alerts with a 65% intake floor and two required authorizations, identical chart data and findings and restoring defaults. 352 tests passed · Electron 4 widths · Windows RC2 F305 SHA256 8bc2ebb799008ca99f46fd23ba8568ac3ae3d0ce293a534354fd2acb05850063 · Web / Linux pending
 
 F305 · P15 · K197 K200 K201 · 1.0.93 · 1a1da80 / 9b4e4f2 · tests/assessment-report.test.mjs checks mismatched data. scripts/check-employee.mjs verifies four sections, all three mental health scales, values and recommendations. Checks include 777 synthetic records, 68 navigation cases at four widths, the Windows candidate and the preview menu. Chrome 24 profiles / 7 widths · 352 + 8 passed · Windows RC2 F305 SHA256 31a18f5025ae41c990fddc581b1c356e88ad8cb8f81f60c06c32271f42ffface · Web / Linux pending

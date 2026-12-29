@@ -1,5 +1,5 @@
 {
-  "source": "c78217a4d119acc6231290d942561a1b550cef3d",
+  "source": "9c8e3cff78fc5532ff00dfb9e35fe263f923b4bb",
   "views": [
     "组织画像",
     "组织结构",
@@ -153,7 +153,13 @@
     "人员稳定与构成",
     "有效经办授权下限",
     "新老人员搭配",
-    "分析与标准"
+    "分析与标准",
+    "人力数据查询",
+    "生成图表",
+    "上报文件生成",
+    "通用工具",
+    "自动问数并生成",
+    "zx-office:quarterly"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -179,11 +185,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.94",
-    "sha256": "1145cced21234be1ae79195761aa2e31410f254adfdb47aa99a851fe74f3f969",
+    "version": "1.0.95",
+    "sha256": "423fda63d429b1498b52c9fa5192fc2f76367aaa96bffb565426d84b3c3f18a9",
     "files": {
-      "dist/client.js": "aea10c146cd063cfeac00e6f3e7794b5b4ec7759f7100e9650bcb8ad301191f3",
-      "dist/index.js": "03e2fd45c3cb319e65a8755cb225639f4efac3f57550e5821a97e01915aac0cd"
+      "dist/client.js": "31c835c3feaa32734712fd1c69e5ae59e08b10dbb6a636cb7dddd4492b37bcae",
+      "dist/index.js": "eb122bf35c4474187c7ca24f78514d84e4c06f7e910448d5e9bd7d0e31fb88ec"
     }
   }
 }
