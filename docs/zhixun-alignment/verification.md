@@ -1,5 +1,7 @@
 # Verification log
 
+F305 · P15 · K197 K200 K201 · 1.0.96 · 1350927 / f501f97 · tests/assessment-report.test.mjs and tests/employee-executive.test.mjs check group boundaries, equal scores with different bands and wording. scripts/check-employee.mjs checks cards, chart and health text. Verified 777 records and 24 employee views. Chrome 24 / 7 widths · 1350927 main 354 + 5 · f501f97 Windows 356 + 8 · RC2 F305 SHA256 2d7f2cd2c34549b8bc67dd3268c9361b33f079dc92accdf7ddba5fd576521190 · Web / Linux pending
+
 P15 K202 · P07 K203 · H093 · F305 · 1.0.95 / 0.30.22 · 9c8e3cf · Windows candidate checks cover 289 paragraphs, nine tables and 247 cells, editing body and table, saving and reopening from Recent. Menu option 1 verifies generation and opening again. HR passed 349 tests with five skipped. Office passed 467 with two skipped. Local preview only. No enterprise data connection or submission. Linux production remains unverified. Windows RC2 SHA-256 0aaeb2f07fa1c5065ccbcaa46bd3ba588000e9edf071b5258047174369b96c3a
 
 F305 · P15 · K197 K200 K201 · 1.0.94 · c78217a / 33db277 · tests/organization-insights.test.mjs and scripts/check-staff.mjs cover 22 registered staff, 20 professionals, job filtering, two alerts with a 65% intake floor and two required authorizations, identical chart data and findings and restoring defaults. 352 tests passed · Electron 4 widths · Windows RC2 F305 SHA256 8bc2ebb799008ca99f46fd23ba8568ac3ae3d0ce293a534354fd2acb05850063 · Web / Linux pending

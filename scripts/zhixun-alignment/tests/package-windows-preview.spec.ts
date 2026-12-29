@@ -20,7 +20,7 @@ void test('custom manifests stay isolated, incomplete delivery settings fail clo
 
 void test('approved HR packages cover eleven dimensions and keep the old photo roster out of V2', async () => {
   const { validate, pins } = await import('../../package-windows-preview.mjs')
-  assert.equal(pins.views.length, 159)
+  assert.equal(pins.views.length, 165)
   for (const label of ['单月高峰不足以支持增编','暂不据此调整部门编制','暂无对应岗位和技能的评定依据','同岗仅本人登记这项能力','优先减轻兼任负担','年龄分布不能说明岗位缺人'])
     assert.ok(pins.views.includes(label), label)
   for (const label of ['员工推荐问题','用人决策','专业牵头与跨部门统筹','留岗支援与整岗调出','查看本轮画布','返回原画像','跨维度依据对照','本轮用人洞察'])
@@ -30,7 +30,7 @@ void test('approved HR packages cover eleven dimensions and keep the old photo r
   assert.equal(new Set(pins.views).size, pins.views.length)
   for (const label of ['模拟自评','查看性格测评和协作评价','履历与能力','绩效与奖惩','工作特点与状态'])
     assert.ok(!pins.views.includes(label), label)
-  for (const label of ['ar-report','心理健康','工作价值观详解','激励建议','素质画像','ex-cards','ec-head','ec-path','ec-foot','ec-history','ec-studio','ec-cloud-key','ec-tile','ec-pin','ec-questions','基本资料','完整档案','岗位与用工','敬业度综合评价','近三年绩效','ec-observation'])
+  for (const label of ['人际信任','情绪状态','压力反应','ar-health-score','自我约束不足','有时遗漏细节','ar-report','心理健康','工作价值观详解','激励建议','素质画像','ex-cards','ec-head','ec-path','ec-foot','ec-history','ec-studio','ec-cloud-key','ec-tile','ec-pin','ec-questions','基本资料','完整档案','岗位与用工','敬业度综合评价','近三年绩效','ec-observation'])
     assert.ok(pins.views.includes(label), label)
   for (const label of ['组织结构','人员配置','组织能力','工时投入','基本信息','关键历练','能力素质','性格特点','成就信息','工作投入','敬业度'])
     assert.ok(pins.views.includes(label))
@@ -50,7 +50,7 @@ void test('approved HR packages cover eleven dimensions and keep the old photo r
     assert.ok(pins.views.includes(label), label)
   for(const label of ['集团同班制','训练和应用能否共用评测人员','本月跃升'])assert.ok(!pins.views.includes(label))
   for(const label of ['pf-review','人员稳定与构成','有效经办授权下限','新老人员搭配','分析与标准'])assert.ok(pins.views.includes(label),label)
-  assert.equal(pins.basic.version,'1.0.95')
+  assert.equal(pins.basic.version,'1.0.96')
   for (const label of ['人力数据查询','生成图表','上报文件生成','通用工具','自动问数并生成','zx-office:quarterly'])
     assert.ok(pins.views.includes(label), label)
   for (const label of ['年轻型组织占比界线','技能登记与培养验证','差异涉及人数','对应专业评定','岗位饱和度关注线','岗位、编制与职级核对','试算仅在本次知识库会话内按部门保留'])
