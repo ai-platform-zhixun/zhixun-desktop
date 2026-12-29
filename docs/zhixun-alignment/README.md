@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+F305 · P15 · K197 K199 K200 K201 · H089 H091 · 1.0.84 · 76dd903 / 80a4a4e · [The pinned employee card pairs a portrait with personal and appointment facts. The full record enlarges the photo. The workload chart labels each month and the skill cloud filters by registered proficiency.](portrait-insight.md)
+
 P15 · K197 K199 K200 K201 · H089 H091 · 1.0.83 · 39b4215 / 0f4f9b8 · [A fixed employee header stays above six cards for career, performance, workload, skills, personality and engagement. Each opens its detail view. Suggested questions start a conversation and update the analysis.](portrait-insight.md)
 
 P15 · K197 K199 K200 K201 · H089 H091 · 1.0.82 · d1504b1 / 4adbc22 · [Employee profiles show professional history by role, omit task details and highlight multi-year performance. The detail view adds peer distributions and a nine-box grid with an independent potential review.](portrait-insight.md)

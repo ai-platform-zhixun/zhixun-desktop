@@ -1,5 +1,7 @@
 # Verification log
 
+F305 · P15 · K197 K199 K200 K201 · H089 H091 · 1.0.84 · 76dd903 / 80a4a4e · tests/employee-visuals.test.mjs checks periods, layout and demo scope. scripts/check-employee.mjs checks identity, workload, skills, records and dialogue. Windows checks cover eight preload versions, document entry, both startup preferences and cleanup. Chrome 24 × 7 · 6 + 20 prompts · Electron · 347 passed · Windows RC2 F305 SHA256 4c2673d46882cede6e1eeaf90693678b9e674e53dd54dd304808fc4ecec2c0e5 · Web / Linux pending
+
 P15 · K197 K199 K200 K201 · H089 H091 · 1.0.83 · 39b4215 / 0f4f9b8 · tests/employee-file.test.mjs and tests/employee-cards.test.mjs cover records, periods and skills. scripts/check-employee.mjs verifies all six cards, details and report mode. Chrome 24 × 7 · 6 + 20 prompts · Electron · 345 passed · F305 / Web pending
 
 P15 · K197 K199 K200 K201 · H089 H091 · 1.0.82 · d1504b1 / 4adbc22 · tests/employee-performance.test.mjs checks gaps and transfers. tests/product-employee-scenarios.test.mjs covers 22 people, 20 prompts and task detail exclusion. Chrome 24 × 7 · Electron · 338 passed · F305 / Web pending

@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+F305 · P15 · K197 K199 K200 K201 · H089 H091 · 1.0.84 · 76dd903 / 80a4a4e · tests/employee-visuals.test.mjs 验证月份、布局和演示范围。scripts/check-employee.mjs 验证身份、趋势、技能、档案和问答。Windows 核对八个预装版本、文档入口、两种启动偏好和退出清理。 Chrome 24 × 7 · 6 + 20 prompts · Electron · 347 passed · Windows RC2 F305 SHA256 4c2673d46882cede6e1eeaf90693678b9e674e53dd54dd304808fc4ecec2c0e5 · Web / Linux pending
+
 P15 · K197 K199 K200 K201 · H089 H091 · 1.0.83 · 39b4215 / 0f4f9b8 · tests/employee-file.test.mjs、tests/employee-cards.test.mjs 验证档案、月份和技能。scripts/check-employee.mjs 核对六卡、详情与汇报。 Chrome 24 × 7 · 6 + 20 prompts · Electron · 345 passed · F305 / Web pending
 
 P15 · K197 K199 K200 K201 · H089 H091 · 1.0.82 · d1504b1 / 4adbc22 · tests/employee-performance.test.mjs 验证断年和跨岗，tests/product-employee-scenarios.test.mjs 验证全组 22 人、20 个问题与任务明细隔离。 Chrome 24 × 7 · Electron · 338 passed · F305 / Web pending
