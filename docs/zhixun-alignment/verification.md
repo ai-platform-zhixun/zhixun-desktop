@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · K197 K200 · 1.0.87 · 57cfea7 / 4b28b6f · tests/work-priorities.test.mjs, scripts/check-structure.mjs and scripts/check-peers.mjs verify alerts only on the first two cards and navigation to details. 54 tests and standalone Windows Electron checks passed. Integrated installer and production Web pending.
+
 P15 · F305 K197 K200 K201 · 1.0.85 · 0c02577 / e620abb · tests/organization-insights.test.mjs and scripts/check-department-charts.mjs verify cohort, persistence, arrows and consistent detail findings. 350 tests and four Electron widths passed. Windows RC2 candidate fcdbbfe15beb passed archive, ranking and detail navigation checks. Production Web pending.
 
 F305 · P15 · K197 K199 K200 K201 · H089 H091 · 1.0.84 · 76dd903 / 80a4a4e · tests/employee-visuals.test.mjs checks periods, layout and demo scope. scripts/check-employee.mjs checks identity, workload, skills, records and dialogue. Windows checks cover eight preload versions, document entry, both startup preferences and cleanup. Chrome 24 × 7 · 6 + 20 prompts · Electron · 347 passed · Windows RC2 F305 SHA256 4c2673d46882cede6e1eeaf90693678b9e674e53dd54dd304808fc4ecec2c0e5 · Web / Linux pending
