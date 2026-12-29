@@ -1,5 +1,5 @@
 {
-  "source": "d08ac362a4bd20e36468b1ac3729b0910f17bb51",
+  "source": "76dd903f345d3cbcbd748ad3d2a27ab0255ca7c9",
   "views": [
     "组织画像",
     "组织结构",
@@ -44,9 +44,6 @@
     "组织洞察标准",
     "岗位快捷标签",
     "试算确认",
-    "履历与能力",
-    "绩效与奖惩",
-    "工作特点与状态",
     "本部门同岗使用登记",
     "当日实际到岗",
     "当日休假",
@@ -66,8 +63,7 @@
     "成员名册",
     "综合洞察",
     "五因素性格测评",
-    "模拟自评",
-    "查看性格测评和协作评价",
+    "性格测评",
     "主管工作观察",
     "年轻型组织占比界线",
     "技能登记与培养验证",
@@ -126,7 +122,19 @@
     "di-card",
     "di-jobs",
     "di-skills",
-    "岗位高负荷分布"
+    "岗位高负荷分布",
+    "ec-history",
+    "ec-studio",
+    "ec-cloud-key",
+    "ec-tile",
+    "ec-pin",
+    "ec-questions",
+    "基本资料",
+    "完整档案",
+    "岗位与用工",
+    "敬业度综合评价",
+    "近三年绩效",
+    "ec-observation"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -152,11 +160,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.78",
-    "sha256": "3a3234db668c9d41b42b13e0d7f9bdbfb5df283eebc673972a19f5ee58df159f",
+    "version": "1.0.84",
+    "sha256": "52c430f31a1b87e0aac8724bec80722613921d6b041631dd81f387eb016c1d35",
     "files": {
-      "dist/client.js": "eb83dccc43569d0f47b31e84bfe68150b0a2cbb25de709602e8cd81a2f269369",
-      "dist/index.js": "d3f993c68bf613ee8263f2dc08606c795455dc96051a4b7051256e47a515e5d5"
+      "dist/client.js": "61d623c3bf50e68d760dd1d5992688425f5b4e829fee88ef4d15457679198bed",
+      "dist/index.js": "aa8c65226a7b4ae0f025f2e289f266f5435a4ca565e772ffabebc159bdbb60a1"
     }
   }
 }
