@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+F305 · P15 · K197 K200 K201 · 1.0.86 · e24d8b0 / 4629ced · [The career timeline now shows professional and company tenure at the lower left, aligned with the performance label in employee insights and reports.](portrait-insight.md)
+
 P15 · F305 K197 K200 K201 · 1.0.85 · 0c02577 / e620abb · [The operations card shows monthly and year-to-date saturation, differences from group averages and group rank.](portrait-insight.md)
 
 F305 · P15 · K197 K199 K200 K201 · H089 H091 · 1.0.84 · 76dd903 / 80a4a4e · [The pinned employee card pairs a portrait with personal and appointment facts. The full record enlarges the photo. The workload chart labels each month and the skill cloud filters by registered proficiency.](portrait-insight.md)

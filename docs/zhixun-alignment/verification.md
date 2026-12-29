@@ -1,5 +1,7 @@
 # Verification log
 
+F305 · P15 · K197 K200 K201 · 1.0.86 · e24d8b0 / 4629ced · scripts/check-employee.mjs checks the title and position. Windows checks cover the menu, two and three columns, reports, switching employees and opening the career detail from the label. Chrome 24 · 350 passed · Windows RC2 F305 SHA256 b62ec356451f953156bf841aee26ed5fdd713f76a880a628be7d5a6ec1674b38 · Web / Linux pending
+
 P15 · F305 K197 K200 K201 · 1.0.85 · 0c02577 / e620abb · tests/organization-insights.test.mjs and scripts/check-department-charts.mjs verify cohort, persistence, arrows and consistent detail findings. 350 tests and four Electron widths passed. Windows RC2 candidate fcdbbfe15beb passed archive, ranking and detail navigation checks. Production Web pending.
 
 F305 · P15 · K197 K199 K200 K201 · H089 H091 · 1.0.84 · 76dd903 / 80a4a4e · tests/employee-visuals.test.mjs checks periods, layout and demo scope. scripts/check-employee.mjs checks identity, workload, skills, records and dialogue. Windows checks cover eight preload versions, document entry, both startup preferences and cleanup. Chrome 24 × 7 · 6 + 20 prompts · Electron · 347 passed · Windows RC2 F305 SHA256 4c2673d46882cede6e1eeaf90693678b9e674e53dd54dd304808fc4ecec2c0e5 · Web / Linux pending
