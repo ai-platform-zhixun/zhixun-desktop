@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+F305 · P15 · K197 K200 K201 · 1.0.97 · 26eca83 / f1b1c96 · [Eight capability panels for Intelligent Products link the selected skill to its level requirements. All four organization dimensions share blue and teal cards.](portrait-insight.md)
+
 F305 · P15 · K197 K200 K201 · 1.0.96 · 1350927 / f501f97 · [Mental health is separate from strengths and limitations. The chart shows interpersonal trust, mood and responses to pressure. Details preserve the original names, scores and full commentary, replacing the 1.0.93 grade labels. Cards and reports describe observable behavior.](portrait-insight.md)
 
 F305 · P15 · K197 K200 K201 · 1.0.94 · c78217a / 33db277 · [Eight staffing topics in four groups for the Intelligent Products department. The insights page shares each flagged chart, assessment and recommendation with its detail view.](portrait-insight.md)
