@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · K197 K199 K200 K201 · H089 H091 · 1.0.83 · 39b4215 / 0f4f9b8 · tests/employee-file.test.mjs and tests/employee-cards.test.mjs cover records, periods and skills. scripts/check-employee.mjs verifies all six cards, details and report mode. Chrome 24 × 7 · 6 + 20 prompts · Electron · 345 passed · F305 / Web pending
+
 P15 · K197 K199 K200 K201 · H089 H091 · 1.0.82 · d1504b1 / 4adbc22 · tests/employee-performance.test.mjs checks gaps and transfers. tests/product-employee-scenarios.test.mjs covers 22 people, 20 prompts and task detail exclusion. Chrome 24 × 7 · Electron · 338 passed · F305 / Web pending
 
 P15 · K197 K200 · 1.0.81 · 55b2df8 / 307b4f8 · tests/workbench.test.mjs checks both entry points and report mode. tests/organization-navigation.test.mjs checks headings. Chrome · Electron · 334 passed · 1 skipped · F305 / Web pending
