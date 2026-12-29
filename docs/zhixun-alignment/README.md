@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+F305 · P15 · K197 K200 K201 · 1.0.101 · 73a19f7 / 70dd9b7 · [Organization prompts follow the current findings. Compare direct units at group level, direct departments at company level and roles within a department.](portrait-insight.md)
+
 F305 · P15 · K197 K200 K201 · 1.0.99 · 2dd767a / ca2daf2 · [On wide canvases the employee sidebar fills the available height beside all seven dimensions and dialogue evidence. The overview retains the full header. Select a tenure, skill or month and compare performance by role and feedback within a cycle.](portrait-insight.md)
 
 F305 · P15 · K197 K200 K201 · 1.0.97 · 26eca83 / f1b1c96 · [Eight capability panels for Intelligent Products link the selected skill to its level requirements. All four organization dimensions share blue and teal cards.](portrait-insight.md)

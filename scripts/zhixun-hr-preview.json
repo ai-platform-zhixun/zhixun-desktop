@@ -1,5 +1,5 @@
 {
-  "source": "2dd767a1d4e075804a3d4cc525cbdabdbc1e3b23",
+  "source": "73a19f7682ded4ee6c07f2225e497cfb70934ce6",
   "views": [
     "组织画像",
     "组织结构",
@@ -175,7 +175,16 @@
     "技能与岗位要求",
     "同一行为的两方评价",
     "本人的绩效在什么位置",
-    "任职变动记录"
+    "任职变动记录",
+    "组织专题分析",
+    "判断依据是什么？",
+    "下一步怎么安排？",
+    "查看数据表",
+    "oq-canvas",
+    "oq-plot",
+    "oq-track",
+    "直属",
+    "工作负荷有什么差别"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -201,10 +210,10 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.99",
-    "sha256": "0f202757ec5f65f7711c5d4c758eb2e813a6a02e7ab8445cdaef6fbb5f637f55",
+    "version": "1.0.101",
+    "sha256": "ed0ebde548af7d06a64ac28e1378f31650407ae23b022201560ef50f7ffdecd4",
     "files": {
-      "dist/client.js": "c211f96f95f61c1def2fdddf14e690d4989d1c5c22a5e413b585056d8d0e98f8",
+      "dist/client.js": "b01eec9892487de627238afbcee95b3d4decf6855cdba0f8ccc428ab01589d9d",
       "dist/index.js": "9bf3e7526cb2d7e9de13baa87c4b58efbd64d063ec9fb45614720c6455ac791d"
     }
   }

@@ -1,5 +1,7 @@
 # Verification log
 
+F305 · P15 · K197 K200 K201 · 1.0.101 · 73a19f7 / 70dd9b7 · tests/org-dialogue.test.mjs, scripts/check-org-dialogue.mjs, check-peers.mjs and check-structure.mjs verify scope, questions, charts, axis spacing, follow-up, replay and return. 73a19f7 main 363 tests · 70dd9b7 Windows 373 tests · Electron + Windows three scopes · Windows RC2 F305 SHA256 7ac9c574358936ff80f7dc65fc1ca9f97ad01b2653ff551ff7a1eef4465c8d1a · Web / Linux pending
+
 F305 · P15 · K197 K200 K201 · 1.0.99 · 2dd767a / ca2daf2 · tests/employee-depth.test.mjs covers role changes, missing months, cohorts and weighting. scripts/check-employee.mjs checks layout and month selection. Tested 210 detail views across 24 employees, scrolling and anchors at four viewport sizes. Chrome 24 profiles / 7 widths · 2dd767a main 360 tests · ca2daf2 Windows 366 tests · preview 7 tests · RC2 F305 sidebar 653/653 px · SHA256 ada15dedc44b4a1217a0094345753ca14d798828398713455969588c9c0920e3 · Web 582 tests, typecheck and Vite in-memory build passed · Linux production pending
 
 F305 · P15 · K197 K200 K201 · 1.0.97 · 26eca83 / f1b1c96 · tests/capability-panels.test.mjs, scripts/check-staff.mjs and scripts/check-department-charts.mjs check eight panels, skill selection, a LoRA target of three, identical extracted charts and advice, reset and return. 26eca83 main 356 tests · f1b1c96 Windows 358 tests · Electron 4 widths · Windows RC2 F305 SHA256 a243028262000fddec271ee2e134927b82388d375e862f6e62293c279b90a8da · Web / Linux pending
