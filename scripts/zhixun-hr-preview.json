@@ -1,5 +1,5 @@
 {
-  "source": "ca2daf2f4305ea0e6adf86f12bb687bfffe59e09",
+  "source": "9ec3939d096624ddea870455c135f371f7439cc0",
   "views": [
     "组织画像",
     "组织结构",
@@ -189,7 +189,18 @@
     "技能与岗位要求",
     "同一行为的两方评价",
     "本人的绩效在什么位置",
-    "任职变动记录"
+    "任职变动记录",
+    "并排图表",
+    "合并图表",
+    "逐项对比",
+    "添加人员",
+    "同事评分均值",
+    "tc-paired",
+    "tc-radar",
+    "tc-proficiency",
+    "近12月",
+    "月度工作饱和度",
+    "历年考核"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -215,11 +226,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.99",
-    "sha256": "3767681f2714460509702c2f72c5d0c03948fa2758c2e535649784faf72837c2",
+    "version": "1.0.100",
+    "sha256": "ba6ac778136c373d64d714477f5220991997dde8d992ddcdb8a7ae76fa4a4fee",
     "files": {
-      "dist/client.js": "55317d2712da624b81a0c782a1cd3dbd54047301948ddcd069229248f13814bd",
-      "dist/index.js": "d8ad6ad366e741603e87a6e48f277e48db8e51694e6012b92b08562137f4f374"
+      "dist/client.js": "952da83a0c62c5985ebf70ebd60c9fe11e4e4ad33eba873f59519d34cd973206",
+      "dist/index.js": "e029acac49c823ae94ad72f3c94374f4fdfe635c901b72a721b389d38c733b6f"
     }
   }
 }

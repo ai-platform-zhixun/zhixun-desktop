@@ -1,5 +1,7 @@
 # P15 · Windows 人力画像打包
 
+P15 K204 · H089 · F305 · 1.0.100 · 9ec3939 · 开发预览固定人力包 1.0.100、文件摘要及 200 个标识。宿主接口、员工预装及生产配置不变。 同步迁移 TalentPages、TalentComparison、TalentOverview、talent.ts 和 talent.css。保留同轮次样本限制、缺月断线和无登记提示，不生成综合评分。 Windows RC2 SHA-256 94bcc32812f3048c38b85857e87e459aa9468c42069e0a04d6816c656eb521eb
+
 F305 · P15 · K197 K200 K201 · 1.0.99 · 2dd767a / ca2daf2 · 七维与问答的身份栏在宽屏左侧铺满可视高度，右侧滚动。概览保留完整横卡。可点任期、技能和月份，按任职看绩效，按同轮比较评价。 公共插件 plugins/zx-hr-profile/src/EmployeeDashboard.tsx 观察画布尺寸，EmployeeCards.tsx 与 employee-dashboard.css 在可用宽度不超过 900px 时采用单行。OrgTopics.tsx、AssessmentReport.tsx 按实际遮挡跳转。EmployeeDepth.tsx、EmployeeWorkReview.tsx 与 employee-depth.ts 读取员工分析。 迁移时保留 runtime/portrait_v2.py 的 v2_employee_context 月度汇总，部门、公司中位数至少五人。H089、H091 和人员范围不变，无跨工作台依赖。F305 验证 scripts/zhixun-hr-preview.json 的 ed-side 等九项标记。 tests/employee-depth.test.mjs 覆盖跨岗、缺月、样本和加权，scripts/check-employee.mjs 核验信息栏和月份。24 名员工 210 次详情检查，四种窗口滚动与测评跳转通过。 Chrome 24 profiles / 7 widths · 2dd767a main 360 tests · ca2daf2 Windows 366 tests · preview 7 tests · RC2 F305 sidebar 653/653 px · SHA256 ada15dedc44b4a1217a0094345753ca14d798828398713455969588c9c0920e3 · Web 582 tests, typecheck and Vite in-memory build passed · Linux production pending
 
 P15 K204 · H089 · F305 · 1.0.98 · 4adefb9 · 仅更新开发预览的人力包、文件摘要和 180 个核对项。宿主授权、员工预装和生产配置不变。 升级保留 ProfileRibbon、TalentPages、TalentComparison 和 talent.ts 及样式。独立复验筛选、范围与差异，再校验综合包。不增加模型调用、写入、跨工作台依赖或人员评分。 Windows RC2 SHA-256 6397e5a5088e01a3907b5e9a9f1db96569529fcc506dce64497d3b1b6a48d62a

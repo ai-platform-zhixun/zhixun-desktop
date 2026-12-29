@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+P15 K204 · H089 · F305 · 1.0.100 · 9ec3939 · [Talent comparison opens with a chart column per employee, replacing the two-person table. Pick two to four people directly or bring a selection from tag search.](portrait-insight.md)
+
 F305 · P15 · K197 K200 K201 · 1.0.99 · 2dd767a / ca2daf2 · [On wide canvases the employee sidebar fills the available height beside all seven dimensions and dialogue evidence. The overview retains the full header. Select a tenure, skill or month and compare performance by role and feedback within a cycle.](portrait-insight.md)
 
 P15 K204 · H089 · F305 · 1.0.98 · 4adefb9 · [Smart apps support finding employees by tag and comparing two people. Open them from HR home, an organization or employee profile or the roster.](portrait-insight.md)
