@@ -1,5 +1,7 @@
 # Verification log
 
+F305 · P15 · K197 K200 K201 · 1.0.93 · 1a1da80 / 9b4e4f2 · tests/assessment-report.test.mjs checks mismatched data. scripts/check-employee.mjs verifies four sections, all three mental health scales, values and recommendations. Checks include 777 synthetic records, 68 navigation cases at four widths, the Windows candidate and the preview menu. Chrome 24 profiles / 7 widths · 352 + 8 passed · Windows RC2 F305 SHA256 31a18f5025ae41c990fddc581b1c356e88ad8cb8f81f60c06c32271f42ffface · Web / Linux pending
+
 F305 · P15 · K197 K200 K201 · 1.0.91 · 2215bc4 / 411dcaf · scripts/check-employee.mjs checks exact headings, chart years, summary size and position, and absence of secondary footnotes. Windows menu checks cover employee switching, the two-column grid, wide layout, reports and detail links. Chrome 24 × 7 · 350 + 8 passed · Windows RC2 F305 SHA256 ef7c218bf7f6aa0e98ea604178198a994de5b0d64180db7ab41e1e4067491349 · Web / Linux pending
 
 P15 · K197 K200 K201 · 1.0.89 · a140354 + 6083b53 / 392899a · tests/portrait-label.test.mjs checks bundled text. scripts/check-structure.mjs, check-peers.mjs, check-knowledge-entry.mjs and check-employee.mjs verify order, questions, scope and trials. All 350 tests and standalone Windows Electron checks passed. Integrated desktop and production Web pending.
