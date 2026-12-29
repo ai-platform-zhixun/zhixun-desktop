@@ -1,14 +1,24 @@
 # 核查与验收记录
 
+F305 · P15 · K202 K203 K204 · H093 · 1.0.104 · 79b26e8 / 8f4592e · 运行 package-windows-preview.spec.ts 和 HR_LAYOUT=talent 的 portrait-electron.mjs。核对 2 至 4 人对比和缩放，复验 Word 打开报表、编辑、保存和重开。 HR main + Windows 377 tests each · Office 5 tests · 66 linked answers · Word 289 paragraphs / 9 tables / 247 cells, saved and reopened · HR SHA256 61c0ab4ece517c3ac1b86dc88b3647c5b9f2a2ef107cce1aa1d7da349c40e83f · RC2 F305 SHA256 d08c8249670a528008c2c7eab35e8e8b2e39ea4caecdf7268419400e3d7c6f15 · Web 582 tests, typecheck and Vite API build · Linux production pending
+
 F305 · P15 · K197 K200 K201 · 1.0.103 · 7e46e89 / 9db583a · HR_LAYOUT=employee-review 运行 node scripts/portrait-electron.mjs。scripts/check-employee.mjs 的 checkEmployeeGrid 按实际坐标复验六卡与双向切换。另验换人、汇报和详情返回。 24 profiles · 11 viewport checks · 7e46e89 main 363 tests · 9db583a Windows 377 tests · preview 8 tests · RC2 F305 SHA256 7b2ca861c02a0514d0f00e51af8e1f6af53b9178087db5cb79e392f8767526b4 · Web 582 tests, typecheck and Vite in-memory build passed · Linux production pending
+
+P15 K204 · H089 · F305 · 1.0.102 · 78d28f2 · 独立窗口、Windows 候选与默认菜单 1 验证四个页签、两端限值、90% 与 125% 详情定位、跨页比例和对比选人保留。 插件 377 项测试通过，独立窗口另验深色窄窗。仅 Windows 开发预览，Web 生产待验。 Windows RC2 SHA-256 82b05f6325a5407c59b976913f9b7c24102223a8bce70f54ef62b048e3476201
 
 F305 · P15 · K197 K200 K201 · 1.0.101 · 73a19f7 / 70dd9b7 · tests/org-dialogue.test.mjs、scripts/check-org-dialogue.mjs、check-peers.mjs 和 check-structure.mjs 验证动态问题、三层范围、图表、刻度、追问、回看和返回。 73a19f7 main 363 tests · 70dd9b7 Windows 373 tests · Electron + Windows three scopes · Windows RC2 F305 SHA256 7ac9c574358936ff80f7dc65fc1ca9f97ad01b2653ff551ff7a1eef4465c8d1a · Web / Linux pending
 
+P15 K204 · H089 · F305 · 1.0.100 · 9ec3939 · 独立窗口、Windows 候选与默认菜单核对双人同排五组图文、切换评价来源、选中月份联动、展开技能、换人与增减至四人。 启用本地数据的插件测试 370 项全部通过。独立窗口另验窄窗深色。仅 Windows 开发预览，Web 生产待验。 Windows RC2 SHA-256 94bcc32812f3048c38b85857e87e459aa9468c42069e0a04d6816c656eb521eb
+
 F305 · P15 · K197 K200 K201 · 1.0.99 · 2dd767a / ca2daf2 · tests/employee-depth.test.mjs 覆盖跨岗、缺月、样本和加权，scripts/check-employee.mjs 核验信息栏和月份。24 名员工 210 次详情检查，四种窗口滚动与测评跳转通过。 Chrome 24 profiles / 7 widths · 2dd767a main 360 tests · ca2daf2 Windows 366 tests · preview 7 tests · RC2 F305 sidebar 653/653 px · SHA256 ada15dedc44b4a1217a0094345753ca14d798828398713455969588c9c0920e3 · Web 582 tests, typecheck and Vite in-memory build passed · Linux production pending
+
+P15 K204 · H089 · F305 · 1.0.98 · 4adefb9 · 独立窗口、Windows 候选及默认菜单复验智能产品部 22 人，智能应用岗与 Python 交集 7 人、并集 18 人，核对选人、换人、只看差异、返回和范围重置。 人力测试通过 357 项，跳过 5 项。窄窗与深色在独立窗口核对。本地数据另验 4 项通过。仅 Windows 开发预览，Web 与 Linux 生产待验收。 Windows RC2 SHA-256 6397e5a5088e01a3907b5e9a9f1db96569529fcc506dce64497d3b1b6a48d62a
 
 F305 · P15 · K197 K200 K201 · 1.0.97 · 26eca83 / f1b1c96 · tests/capability-panels.test.mjs、scripts/check-staff.mjs 和 scripts/check-department-charts.mjs 核对八卡、岗位和技能切换、LoRA 微调目标设为 3 人后首页提取和恢复、图文一致及详情返回。 26eca83 main 356 tests · f1b1c96 Windows 358 tests · Electron 4 widths · Windows RC2 F305 SHA256 a243028262000fddec271ee2e134927b82388d375e862f6e62293c279b90a8da · Web / Linux pending
 
 F305 · P15 · K197 K200 K201 · 1.0.96 · 1350927 / f501f97 · tests/assessment-report.test.mjs 和 tests/employee-executive.test.mjs 检查分组、同分异档和措辞。scripts/check-employee.mjs 核对洞察卡、折线图和心理健康原文。777 组数据、24 人换人阅读均通过。 Chrome 24 / 7 widths · 1350927 main 354 + 5 · f501f97 Windows 356 + 8 · RC2 F305 SHA256 2d7f2cd2c34549b8bc67dd3268c9361b33f079dc92accdf7ddba5fd576521190 · Web / Linux pending
+
+P15 K202 · P07 K203 · H093 · F305 · 1.0.95 / 0.30.22 · 9c8e3cf · Windows 候选核对自动填报的 289 段、9 表、247 格，修改正文和表格后保存，从最近文件重开。菜单选项 1 再验生成和打开。 人力 349 项通过、5 项跳过。办公 467 项通过、2 项跳过。仅本机预览，未接企业数据源，未自动报送。Linux 生产待验收。 Windows RC2 SHA-256 0aaeb2f07fa1c5065ccbcaa46bd3ba588000e9edf071b5258047174369b96c3a
 
 F305 · P15 · K197 K200 K201 · 1.0.94 · c78217a / 33db277 · tests/organization-insights.test.mjs 和 scripts/check-staff.mjs 覆盖 22 人、20 名专业人员、按岗联动、新人下限 65% 和授权 2 人引发两项关注、首页图文一致及恢复推荐值。 352 tests passed · Electron 4 widths · Windows RC2 F305 SHA256 8bc2ebb799008ca99f46fd23ba8568ac3ae3d0ce293a534354fd2acb05850063 · Web / Linux pending
 
@@ -16,7 +26,13 @@ F305 · P15 · K197 K200 K201 · 1.0.93 · 1a1da80 / 9b4e4f2 · tests/assessment
 
 F305 · P15 · K197 K200 K201 · 1.0.91 · 2215bc4 / 411dcaf · scripts/check-employee.mjs 核对完整标题、图上年度、左下判断字号与位置、无右下说明。Windows 菜单验收覆盖换人、两列三行、宽屏切换、汇报和详情。 Chrome 24 × 7 · 350 + 8 passed · Windows RC2 F305 SHA256 ef7c218bf7f6aa0e98ea604178198a994de5b0d64180db7ab41e1e4067491349 · Web / Linux pending
 
+P15 · K197 K200 K201 · 1.0.89 · a140354 + 6083b53 / 392899a · tests/portrait-label.test.mjs 检查构建文案。scripts/check-structure.mjs、check-peers.mjs、check-knowledge-entry.mjs、check-employee.mjs 实测顺序、追问、组织范围和试算。350 项通过，Windows 独立 Electron 通过，整机及生产 Web 待验。
+
 F305 · P15 · K197 K200 K201 · 1.0.86 · e24d8b0 / 4629ced · scripts/check-employee.mjs 检查标题与年限坐标。Windows 菜单核对双列、三列、汇报、换人和点击年限进入详情。 Chrome 24 · 350 passed · Windows RC2 F305 SHA256 b62ec356451f953156bf841aee26ed5fdd713f76a880a628be7d5a6ec1674b38 · Web / Linux pending
+
+P15 · K197 K200 K201 · 1.0.88 · 065360a / d8b941b · tests/organization-insights.test.mjs、scripts/check-department-charts.mjs 和 scripts/check-knowledge-entry.mjs 核查分界、缺月、首页与详情、知识库。独立 Electron 与 350 项测试通过。整机和生产 Web 待验。
+
+P15 · K197 K200 · 1.0.87 · 57cfea7 / 4b28b6f · tests/work-priorities.test.mjs、scripts/check-structure.mjs 和 scripts/check-peers.mjs 核查第三卡无提醒，前两卡提醒与明细跳转保留。54 项测试与 Windows 独立 Electron 验证通过，综合包及生产 Web 待验。
 
 P15 · F305 K197 K200 K201 · 1.0.85 · 0c02577 / e620abb · tests/organization-insights.test.mjs、scripts/check-department-charts.mjs 核对筛选、连续性、箭头与首页详情一致。350 项通过，独立 Electron 四种宽度通过。Windows RC2 综合候选包 fcdbbfe15beb 通过包内摘要及智能产品部排名、详情回跳验收。 生产 Web 待验。
 

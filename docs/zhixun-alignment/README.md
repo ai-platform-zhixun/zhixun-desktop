@@ -1,14 +1,24 @@
 # Zhixun customizations
 
+F305 · P15 · K202 K203 K204 · H093 · 1.0.104 · 79b26e8 / 8f4592e · [Main and Windows preview share HR 1.0.104 for quarterly reports, tag search, multi-person comparisons, separate application tabs and workbench zoom.](portrait-insight.md)
+
 F305 · P15 · K197 K200 K201 · 1.0.103 · 7e46e89 / 9db583a · [Employee overview and presentation default to three columns and two rows. The first row covers experience, performance and workload. The second covers skills, personality and engagement.](portrait-insight.md)
+
+P15 K204 · H089 · F305 · 1.0.102 · 78d28f2 · [The profile ribbon separates seven employee apps and three organization apps. Zoom at the top right scales the entire HR workbench.](portrait-insight.md)
 
 F305 · P15 · K197 K200 K201 · 1.0.101 · 73a19f7 / 70dd9b7 · [Organization prompts follow the current findings. Compare direct units at group level, direct departments at company level and roles within a department.](portrait-insight.md)
 
+P15 K204 · H089 · F305 · 1.0.100 · 9ec3939 · [Talent comparison opens with a chart column per employee, replacing the two-person table. Pick two to four people directly or bring a selection from tag search.](portrait-insight.md)
+
 F305 · P15 · K197 K200 K201 · 1.0.99 · 2dd767a / ca2daf2 · [On wide canvases the employee sidebar fills the available height beside all seven dimensions and dialogue evidence. The overview retains the full header. Select a tenure, skill or month and compare performance by role and feedback within a cycle.](portrait-insight.md)
+
+P15 K204 · H089 · F305 · 1.0.98 · 4adefb9 · [Smart apps support finding employees by tag and comparing two people. Open them from HR home, an organization or employee profile or the roster.](portrait-insight.md)
 
 F305 · P15 · K197 K200 K201 · 1.0.97 · 26eca83 / f1b1c96 · [Eight capability panels for Intelligent Products link the selected skill to its level requirements. All four organization dimensions share blue and teal cards.](portrait-insight.md)
 
 F305 · P15 · K197 K200 K201 · 1.0.96 · 1350927 / f501f97 · [Mental health is separate from strengths and limitations. The chart shows interpersonal trust, mood and responses to pressure. Details preserve the original names, scores and full commentary, replacing the 1.0.93 grade labels. Cards and reports describe observable behavior.](portrait-insight.md)
+
+P15 K202 · P07 K203 · H093 · F305 · 1.0.95 / 0.30.22 · 9c8e3cf · [HR home and profile tools generate the quarterly securities firm HR report. Word can create a blank copy independently.](portrait-insight.md)
 
 F305 · P15 · K197 K200 K201 · 1.0.94 · c78217a / 33db277 · [Eight staffing topics in four groups for the Intelligent Products department. The insights page shares each flagged chart, assessment and recommendation with its detail view.](portrait-insight.md)
 
@@ -16,7 +26,13 @@ F305 · P15 · K197 K200 K201 · 1.0.93 · 1a1da80 / 9b4e4f2 · [Employee person
 
 F305 · P15 · K197 K200 K201 · 1.0.91 · 2215bc4 / 411dcaf · [Employee insights and reports use two columns and three rows by default. Headings name the dimension and years stay on the chart. Only the larger, bold summary remains at the lower left of each card.](portrait-insight.md)
 
+P15 · K197 K200 K201 · 1.0.89 · a140354 + 6083b53 / 392899a · [Organization insights list issues before charts and advice, with questions at the end. Remove sample labels throughout the UI.](portrait-insight.md)
+
 F305 · P15 · K197 K200 K201 · 1.0.86 · e24d8b0 / 4629ced · [The career timeline now shows professional and company tenure at the lower left, aligned with the performance label in employee insights and reports.](portrait-insight.md)
+
+P15 · K197 K200 K201 · 1.0.88 · 065360a / d8b941b · [The Intelligent Product Department flags the highest 10% of saturation rates for workload review.](portrait-insight.md)
+
+P15 · K197 K200 · 1.0.87 · 57cfea7 / 4b28b6f · [Only the workforce and operations cards show alerts on the first row of an organization profile.](portrait-insight.md)
 
 P15 · F305 K197 K200 K201 · 1.0.85 · 0c02577 / e620abb · [The operations card shows monthly and year-to-date saturation, differences from group averages and group rank.](portrait-insight.md)
 
