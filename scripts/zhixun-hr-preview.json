@@ -1,5 +1,5 @@
 {
-  "source": "73a19f7682ded4ee6c07f2225e497cfb70934ce6",
+  "source": "7e46e895ebdbe18b69ebbf5e5e8469d8795aece6",
   "views": [
     "组织画像",
     "组织结构",
@@ -184,7 +184,11 @@
     "oq-plot",
     "oq-track",
     "直属",
-    "工作负荷有什么差别"
+    "工作负荷有什么差别",
+    "ec-layout",
+    "data-columns",
+    "三列两行",
+    "两列三行"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -210,10 +214,10 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.101",
-    "sha256": "ed0ebde548af7d06a64ac28e1378f31650407ae23b022201560ef50f7ffdecd4",
+    "version": "1.0.103",
+    "sha256": "20f976292b6628f0dee8c1ec3f659c0f937b28f6cbd0ded52d3ce6b6f2ffe2b5",
     "files": {
-      "dist/client.js": "b01eec9892487de627238afbcee95b3d4decf6855cdba0f8ccc428ab01589d9d",
+      "dist/client.js": "e297fcacb8ad23357822a85948062e979e2112b54595d60fb38c323f9ca904fa",
       "dist/index.js": "9bf3e7526cb2d7e9de13baa87c4b58efbd64d063ec9fb45614720c6455ac791d"
     }
   }

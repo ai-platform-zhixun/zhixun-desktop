@@ -20,7 +20,7 @@ void test('custom manifests stay isolated, incomplete delivery settings fail clo
 
 void test('approved HR packages cover eleven dimensions and keep the old photo roster out of V2', async () => {
   const { validate, pins } = await import('../../package-windows-preview.mjs')
-  assert.equal(pins.views.length, 184)
+  assert.equal(pins.views.length, 188)
   for (const label of ['单月高峰不足以支持增编','暂不据此调整部门编制','暂无对应岗位和技能的评定依据','同岗仅本人登记这项能力','优先减轻兼任负担','年龄分布不能说明岗位缺人'])
     assert.ok(pins.views.includes(label), label)
   for (const label of ['员工推荐问题','用人决策','专业牵头与跨部门统筹','留岗支援与整岗调出','查看本轮画布','返回原画像','跨维度依据对照','本轮用人洞察'])
@@ -50,8 +50,8 @@ void test('approved HR packages cover eleven dimensions and keep the old photo r
     assert.ok(pins.views.includes(label), label)
   for(const label of ['集团同班制','训练和应用能否共用评测人员','本月跃升'])assert.ok(!pins.views.includes(label))
   for(const label of ['pf-review','人员稳定与构成','有效经办授权下限','新老人员搭配','分析与标准'])assert.ok(pins.views.includes(label),label)
-  assert.equal(pins.basic.version,'1.0.101')
-  for (const label of ['年轻型组织占比界线','技能登记与能力标准','能力水平分布','战略能力储备','关键能力集中度','ca-heat','组织专题分析','判断依据是什么？','下一步怎么安排？','查看数据表','oq-canvas','oq-plot','oq-track','直属','工作负荷有什么差别','ed-layout','ed-profile-body','ed-side','月度负荷变化','任职路径','技能与岗位要求','同一行为的两方评价','本人的绩效在什么位置','任职变动记录','ca-section','ca-extract','熟练及以上人数目标','差异涉及人数','对应专业评定','岗位饱和度关注线','岗位、编制与职级核对','试算仅在本次知识库会话内按部门保留'])
+  assert.equal(pins.basic.version,'1.0.103')
+  for (const label of ['年轻型组织占比界线','技能登记与能力标准','能力水平分布','战略能力储备','关键能力集中度','ca-heat','ec-layout','data-columns','三列两行','两列三行','组织专题分析','判断依据是什么？','下一步怎么安排？','查看数据表','oq-canvas','oq-plot','oq-track','直属','工作负荷有什么差别','ed-layout','ed-profile-body','ed-side','月度负荷变化','任职路径','技能与岗位要求','同一行为的两方评价','本人的绩效在什么位置','任职变动记录','ca-section','ca-extract','熟练及以上人数目标','差异涉及人数','对应专业评定','岗位饱和度关注线','岗位、编制与职级核对','试算仅在本次知识库会话内按部门保留'])
     assert.ok(pins.views.includes(label), label)
   assert.equal(pins.portraits,undefined)
   for (const label of ['组织画像','员工画像','智询洞察','人力知识库','语料管理','标签总览','知识管理','组织洞察标准','岗位快捷标签','试算确认','组织结构图','左侧导航','大连商品交易所集团画像','岗位规划年度','年度规划','人员队伍','在册','实际在岗','专业职级','组织目录','集团全员','员工花名册','默认男性头像','默认女性头像','轮岗经历','画像对话','输入当前画像的问题','智能生成中','与上月比','与去年同期比','党员分布','查看整体判断']) assert.ok(pins.views.includes(label))
