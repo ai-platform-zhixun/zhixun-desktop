@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+F305 · P15 · K197 K200 K201 · 1.0.91 · 2215bc4 / 411dcaf · [Employee insights and reports use two columns and three rows by default. Headings name the dimension and years stay on the chart. Only the larger, bold summary remains at the lower left of each card.](portrait-insight.md)
+
 F305 · P15 · K197 K200 K201 · 1.0.86 · e24d8b0 / 4629ced · [The career timeline now shows professional and company tenure at the lower left, aligned with the performance label in employee insights and reports.](portrait-insight.md)
 
 P15 · F305 K197 K200 K201 · 1.0.85 · 0c02577 / e620abb · [The operations card shows monthly and year-to-date saturation, differences from group averages and group rank.](portrait-insight.md)
