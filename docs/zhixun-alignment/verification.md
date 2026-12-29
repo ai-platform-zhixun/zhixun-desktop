@@ -1,6 +1,12 @@
 # Verification log
 
+P15 · K197 K200 K201 · 1.0.89 · a140354 + 6083b53 / 392899a · tests/portrait-label.test.mjs checks bundled text. scripts/check-structure.mjs, check-peers.mjs, check-knowledge-entry.mjs and check-employee.mjs verify order, questions, scope and trials. All 350 tests and standalone Windows Electron checks passed. Integrated desktop and production Web pending.
+
 F305 · P15 · K197 K200 K201 · 1.0.86 · e24d8b0 / 4629ced · scripts/check-employee.mjs checks the title and position. Windows checks cover the menu, two and three columns, reports, switching employees and opening the career detail from the label. Chrome 24 · 350 passed · Windows RC2 F305 SHA256 b62ec356451f953156bf841aee26ed5fdd713f76a880a628be7d5a6ec1674b38 · Web / Linux pending
+
+P15 · K197 K200 K201 · 1.0.88 · 065360a / d8b941b · tests/organization-insights.test.mjs, scripts/check-department-charts.mjs and scripts/check-knowledge-entry.mjs cover boundaries, gaps, shared results and knowledge settings. Standalone Electron and 350 tests passed. Integrated desktop and production Web pending.
+
+P15 · K197 K200 · 1.0.87 · 57cfea7 / 4b28b6f · tests/work-priorities.test.mjs, scripts/check-structure.mjs and scripts/check-peers.mjs verify alerts only on the first two cards and navigation to details. 54 tests and standalone Windows Electron checks passed. Integrated installer and production Web pending.
 
 P15 · F305 K197 K200 K201 · 1.0.85 · 0c02577 / e620abb · tests/organization-insights.test.mjs and scripts/check-department-charts.mjs verify cohort, persistence, arrows and consistent detail findings. 350 tests and four Electron widths passed. Windows RC2 candidate fcdbbfe15beb passed archive, ranking and detail navigation checks. Production Web pending.
 
