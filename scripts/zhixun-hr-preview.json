@@ -1,5 +1,5 @@
 {
-  "source": "26eca8319937f0a1194e0025cee1e3bdad92dd6b",
+  "source": "2dd767a1d4e075804a3d4cc525cbdabdbc1e3b23",
   "views": [
     "组织画像",
     "组织结构",
@@ -166,7 +166,16 @@
     "ca-heat",
     "ca-section",
     "ca-extract",
-    "熟练及以上人数目标"
+    "熟练及以上人数目标",
+    "ed-layout",
+    "ed-profile-body",
+    "ed-side",
+    "月度负荷变化",
+    "任职路径",
+    "技能与岗位要求",
+    "同一行为的两方评价",
+    "本人的绩效在什么位置",
+    "任职变动记录"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -192,11 +201,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.97",
-    "sha256": "94d6dcd092bf9212166bd3fceb0488f4d2fe8ba12ca0c7d7162b97d999d94bee",
+    "version": "1.0.99",
+    "sha256": "0f202757ec5f65f7711c5d4c758eb2e813a6a02e7ab8445cdaef6fbb5f637f55",
     "files": {
-      "dist/client.js": "75277d8d1f0edaa0a0518b4e6fefdbee20ec582f47382b091312c504b10af418",
-      "dist/index.js": "03e2fd45c3cb319e65a8755cb225639f4efac3f57550e5821a97e01915aac0cd"
+      "dist/client.js": "c211f96f95f61c1def2fdddf14e690d4989d1c5c22a5e413b585056d8d0e98f8",
+      "dist/index.js": "9bf3e7526cb2d7e9de13baa87c4b58efbd64d063ec9fb45614720c6455ac791d"
     }
   }
 }

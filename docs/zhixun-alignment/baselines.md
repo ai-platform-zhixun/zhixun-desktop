@@ -1,5 +1,7 @@
 # Web 与桌面端版本基线
 
+2026-12-29 · F305 · P15 · K197 K200 K201 · 1.0.99 · 2dd767a / ca2daf2 · [员工七维分析与满高竖栏](portrait-insight.zh.md) · Windows RC2 c670d809b，桌面 main 2179a2bb0。Web 当前检出 feat/office-history-web fb22d56970f8，跟踪 origin/release-0.0.1 c9d271c4ca7b，DSH 9c4c950c8036，官方源码树 9b84a48b0231。公共人力插件升级，Web 宿主和 Linux 后端未改。Windows 综合预览 integrated-7ziu5q 实测与 Web 生产验收分开。
+
 2026-12-29 · F305 · P15 · K197 K200 K201 · 1.0.97 · 26eca83 / f1b1c96 · [组织能力联动](portrait-insight.zh.md) · Windows RC2 1b437f749，GitHub 桌面主线 a3254d7，插件主线 26eca83，Windows f1b1c96 保留季度报告。Web 本地 fb22d56970f87a2e3efe4ce6138ecd5c56ddefa4，origin/release-0.0.1 c9d271c4ca7b4921489c765f951e9dcf726fefc5，DSH 9c4c950c8036b934b7681d5f11bc38f7bd115069，官方源码树 9b84a48b023148cdd088045346d0829b2f43b9cd。本次未调整 Web 集成，Linux 生产待验收。
 
 P15 · K197 K199 K200 H089 H091 · 144b5d1 · [组织画像单插件验收](portrait-insight.zh.md) · 2026-12-28。RC2 5068a02bd，插件 db2891d、ad9562a、144b5d1。独立验证，不更换 F305 的 1.0.53。Web 当前检出 fb22d56970f8，跟踪目标 origin/release-0.0.1 的本地记录 c9d271c4ca7b，DSH 9c4c950c8036，源码树 9b84a48b0231。本轮无 Web 变更，生产未验。

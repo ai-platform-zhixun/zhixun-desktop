@@ -1,5 +1,7 @@
 # Verification log
 
+F305 · P15 · K197 K200 K201 · 1.0.99 · 2dd767a / ca2daf2 · tests/employee-depth.test.mjs covers role changes, missing months, cohorts and weighting. scripts/check-employee.mjs checks layout and month selection. Tested 210 detail views across 24 employees, scrolling and anchors at four viewport sizes. Chrome 24 profiles / 7 widths · 2dd767a main 360 tests · ca2daf2 Windows 366 tests · preview 7 tests · RC2 F305 sidebar 653/653 px · SHA256 ada15dedc44b4a1217a0094345753ca14d798828398713455969588c9c0920e3 · Web 582 tests, typecheck and Vite in-memory build passed · Linux production pending
+
 F305 · P15 · K197 K200 K201 · 1.0.97 · 26eca83 / f1b1c96 · tests/capability-panels.test.mjs, scripts/check-staff.mjs and scripts/check-department-charts.mjs check eight panels, skill selection, a LoRA target of three, identical extracted charts and advice, reset and return. 26eca83 main 356 tests · f1b1c96 Windows 358 tests · Electron 4 widths · Windows RC2 F305 SHA256 a243028262000fddec271ee2e134927b82388d375e862f6e62293c279b90a8da · Web / Linux pending
 
 F305 · P15 · K197 K200 K201 · 1.0.96 · 1350927 / f501f97 · tests/assessment-report.test.mjs and tests/employee-executive.test.mjs check group boundaries, equal scores with different bands and wording. scripts/check-employee.mjs checks cards, chart and health text. Verified 777 records and 24 employee views. Chrome 24 / 7 widths · 1350927 main 354 + 5 · f501f97 Windows 356 + 8 · RC2 F305 SHA256 2d7f2cd2c34549b8bc67dd3268c9361b33f079dc92accdf7ddba5fd576521190 · Web / Linux pending
