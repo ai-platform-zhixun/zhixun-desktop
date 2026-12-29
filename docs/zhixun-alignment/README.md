@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+F305 · P15 · K197 K200 K201 · 1.0.93 · 1a1da80 / 9b4e4f2 · [Employee personality details follow pages 1–11 of the assessment. Four sections cover evaluation, distinctive traits, abilities and motivation. The mental health link opens all three scales with individual scores, bands and descriptions.](portrait-insight.md)
+
 F305 · P15 · K197 K200 K201 · 1.0.91 · 2215bc4 / 411dcaf · [Employee insights and reports use two columns and three rows by default. Headings name the dimension and years stay on the chart. Only the larger, bold summary remains at the lower left of each card.](portrait-insight.md)
 
 F305 · P15 · K197 K200 K201 · 1.0.86 · e24d8b0 / 4629ced · [The career timeline now shows professional and company tenure at the lower left, aligned with the performance label in employee insights and reports.](portrait-insight.md)
