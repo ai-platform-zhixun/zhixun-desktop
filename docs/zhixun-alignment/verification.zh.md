@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+F305 · P15 · K197 K200 K201 · 1.0.101 · 73a19f7 / 70dd9b7 · tests/org-dialogue.test.mjs、scripts/check-org-dialogue.mjs、check-peers.mjs 和 check-structure.mjs 验证动态问题、三层范围、图表、刻度、追问、回看和返回。 73a19f7 main 363 tests · 70dd9b7 Windows 373 tests · Electron + Windows three scopes · Windows RC2 F305 SHA256 7ac9c574358936ff80f7dc65fc1ca9f97ad01b2653ff551ff7a1eef4465c8d1a · Web / Linux pending
+
 P15 K204 · H089 · F305 · 1.0.100 · 9ec3939 · 独立窗口、Windows 候选与默认菜单核对双人同排五组图文、切换评价来源、选中月份联动、展开技能、换人与增减至四人。 启用本地数据的插件测试 370 项全部通过。独立窗口另验窄窗深色。仅 Windows 开发预览，Web 生产待验。 Windows RC2 SHA-256 94bcc32812f3048c38b85857e87e459aa9468c42069e0a04d6816c656eb521eb
 
 F305 · P15 · K197 K200 K201 · 1.0.99 · 2dd767a / ca2daf2 · tests/employee-depth.test.mjs 覆盖跨岗、缺月、样本和加权，scripts/check-employee.mjs 核验信息栏和月份。24 名员工 210 次详情检查，四种窗口滚动与测评跳转通过。 Chrome 24 profiles / 7 widths · 2dd767a main 360 tests · ca2daf2 Windows 366 tests · preview 7 tests · RC2 F305 sidebar 653/653 px · SHA256 ada15dedc44b4a1217a0094345753ca14d798828398713455969588c9c0920e3 · Web 582 tests, typecheck and Vite in-memory build passed · Linux production pending

@@ -1,5 +1,5 @@
 {
-  "source": "9ec3939d096624ddea870455c135f371f7439cc0",
+  "source": "70dd9b70982942f4d283d0497ce87894da5baab3",
   "views": [
     "组织画像",
     "组织结构",
@@ -200,7 +200,16 @@
     "tc-proficiency",
     "近12月",
     "月度工作饱和度",
-    "历年考核"
+    "历年考核",
+    "组织专题分析",
+    "判断依据是什么？",
+    "下一步怎么安排？",
+    "查看数据表",
+    "oq-canvas",
+    "oq-plot",
+    "oq-track",
+    "直属",
+    "工作负荷有什么差别"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -226,11 +235,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.100",
-    "sha256": "ba6ac778136c373d64d714477f5220991997dde8d992ddcdb8a7ae76fa4a4fee",
+    "version": "1.0.101",
+    "sha256": "3b0393d36f0807611ba623d234117be984a679ee58739ef14fade531cceebe31",
     "files": {
-      "dist/client.js": "952da83a0c62c5985ebf70ebd60c9fe11e4e4ad33eba873f59519d34cd973206",
-      "dist/index.js": "e029acac49c823ae94ad72f3c94374f4fdfe635c901b72a721b389d38c733b6f"
+      "dist/client.js": "ac1e73400ac827aca27adf72d0c0eff31055207f0900dab3107f33bf78ece8fa",
+      "dist/index.js": "d8ad6ad366e741603e87a6e48f277e48db8e51694e6012b92b08562137f4f374"
     }
   }
 }

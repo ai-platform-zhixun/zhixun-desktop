@@ -1,5 +1,7 @@
 # Verification log
 
+F305 · P15 · K197 K200 K201 · 1.0.101 · 73a19f7 / 70dd9b7 · tests/org-dialogue.test.mjs, scripts/check-org-dialogue.mjs, check-peers.mjs and check-structure.mjs verify scope, questions, charts, axis spacing, follow-up, replay and return. 73a19f7 main 363 tests · 70dd9b7 Windows 373 tests · Electron + Windows three scopes · Windows RC2 F305 SHA256 7ac9c574358936ff80f7dc65fc1ca9f97ad01b2653ff551ff7a1eef4465c8d1a · Web / Linux pending
+
 P15 K204 · H089 · F305 · 1.0.100 · 9ec3939 · Verified five aligned rows for two employees, synchronized reviewer and month controls, skill expansion, replacement and selection up to four in the standalone window, Windows candidate and default menu. All 370 plugin tests passed with local data. The standalone check also covered narrow windows and dark mode. Windows development preview only. Web production remains unverified. Windows RC2 SHA-256 94bcc32812f3048c38b85857e87e459aa9468c42069e0a04d6816c656eb521eb
 
 F305 · P15 · K197 K200 K201 · 1.0.99 · 2dd767a / ca2daf2 · tests/employee-depth.test.mjs covers role changes, missing months, cohorts and weighting. scripts/check-employee.mjs checks layout and month selection. Tested 210 detail views across 24 employees, scrolling and anchors at four viewport sizes. Chrome 24 profiles / 7 widths · 2dd767a main 360 tests · ca2daf2 Windows 366 tests · preview 7 tests · RC2 F305 sidebar 653/653 px · SHA256 ada15dedc44b4a1217a0094345753ca14d798828398713455969588c9c0920e3 · Web 582 tests, typecheck and Vite in-memory build passed · Linux production pending
