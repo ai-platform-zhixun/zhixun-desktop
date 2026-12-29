@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+F305 · P15 · K197 K200 K201 · 1.0.97 · 26eca83 / f1b1c96 · tests/capability-panels.test.mjs、scripts/check-staff.mjs 和 scripts/check-department-charts.mjs 核对八卡、岗位和技能切换、LoRA 微调目标设为 3 人后首页提取和恢复、图文一致及详情返回。 26eca83 main 356 tests · f1b1c96 Windows 358 tests · Electron 4 widths · Windows RC2 F305 SHA256 a243028262000fddec271ee2e134927b82388d375e862f6e62293c279b90a8da · Web / Linux pending
+
 F305 · P15 · K197 K200 K201 · 1.0.96 · 1350927 / f501f97 · tests/assessment-report.test.mjs 和 tests/employee-executive.test.mjs 检查分组、同分异档和措辞。scripts/check-employee.mjs 核对洞察卡、折线图和心理健康原文。777 组数据、24 人换人阅读均通过。 Chrome 24 / 7 widths · 1350927 main 354 + 5 · f501f97 Windows 356 + 8 · RC2 F305 SHA256 2d7f2cd2c34549b8bc67dd3268c9361b33f079dc92accdf7ddba5fd576521190 · Web / Linux pending
 
 P15 K202 · P07 K203 · H093 · F305 · 1.0.95 / 0.30.22 · 9c8e3cf · Windows 候选核对自动填报的 289 段、9 表、247 格，修改正文和表格后保存，从最近文件重开。菜单选项 1 再验生成和打开。 人力 349 项通过、5 项跳过。办公 467 项通过、2 项跳过。仅本机预览，未接企业数据源，未自动报送。Linux 生产待验收。 Windows RC2 SHA-256 0aaeb2f07fa1c5065ccbcaa46bd3ba588000e9edf071b5258047174369b96c3a

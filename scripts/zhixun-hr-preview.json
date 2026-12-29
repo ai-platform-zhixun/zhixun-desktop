@@ -1,5 +1,5 @@
 {
-  "source": "f501f97fc0d460fc9bc3b255618940a2c62c4bad",
+  "source": "f1b1c96eda2bed9d2a9988eae70f5947b84f1f05",
   "views": [
     "组织画像",
     "组织结构",
@@ -65,7 +65,7 @@
     "性格测评",
     "主管工作观察",
     "年轻型组织占比界线",
-    "技能登记与培养验证",
+    "技能登记与能力标准",
     "差异涉及人数",
     "对应专业评定",
     "岗位饱和度关注线",
@@ -165,7 +165,14 @@
     "压力反应",
     "ar-health-score",
     "自我约束不足",
-    "有时遗漏细节"
+    "有时遗漏细节",
+    "能力水平分布",
+    "战略能力储备",
+    "关键能力集中度",
+    "ca-heat",
+    "ca-section",
+    "ca-extract",
+    "熟练及以上人数目标"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -191,11 +198,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.96",
-    "sha256": "42f547ef61171c49bec75dff05a6ee42481b4c0742d54b53c92644f6e6866018",
+    "version": "1.0.97",
+    "sha256": "5a05e462f2286e591f5012fe6d41ee677548f3bbb1e290365124102bdae0b6fa",
     "files": {
-      "dist/client.js": "de9d39e1c010786c3cc7b0ffa1c981e615e885cb01a11c58f310555130f6f350",
-      "dist/index.js": "26b89447a9c58304f517b52404b43ce8b71da36380b1596786797583ed9d0147"
+      "dist/client.js": "4aae9f3da98467a6c8c6d36f2a8b5891a03d5b3049d7e407f7d7eb74510ed34e",
+      "dist/index.js": "25a4707553c71072715cd7bf862ecd4cb108aefd889b6832bb48387d04630812"
     }
   }
 }
