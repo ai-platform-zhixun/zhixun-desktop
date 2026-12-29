@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+P15 · K197 K200 K201 · 0df590c · [The Intelligent Product Department and each of its four dimensions open with a brief. Only flagged items carry advice.](portrait-insight.md)
+
 P15 · K197 K200 K201 · a523beb · [The Intelligent Product Department shows current issues below three cards and labels dimension four Work Input.](portrait-insight.md)
 
 P15 · K197 K199 K200 K201 · H089 H091 · 1.0.83 · 39b4215 / 0f4f9b8 · [A fixed employee header stays above six cards for career, performance, workload, skills, personality and engagement. Each opens its detail view. Suggested questions start a conversation and update the analysis.](portrait-insight.md)

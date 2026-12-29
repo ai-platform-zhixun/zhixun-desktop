@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · K197 K200 K201 · 0df590c · tests/organization-insights.test.mjs, scripts/check-structure.mjs and scripts/check-department-charts.mjs verify changed tags, five briefs, chart-only normal findings and shared analysis. 54 tests and isolated Electron checks passed. Integrated desktop and production Web pending.
+
 P15 · K197 K200 K201 · a523beb · tests/organization-insights.test.mjs, scripts/check-department-charts.mjs and scripts/check-knowledge-entry.mjs cover 35 month-end peers, rules, cards and shared evidence. 54 tests and isolated Electron checks passed. Integrated desktop and production Web pending.
 
 P15 · K197 K199 K200 K201 · H089 H091 · 1.0.83 · 39b4215 / 0f4f9b8 · tests/employee-file.test.mjs and tests/employee-cards.test.mjs cover records, periods and skills. scripts/check-employee.mjs verifies all six cards, details and report mode. Chrome 24 × 7 · 6 + 20 prompts · Electron · 345 passed · F305 / Web pending
