@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+F305 · P15 · K197 K200 K201 · 1.0.86 · e24d8b0 / 4629ced · [The career timeline now shows professional and company tenure at the lower left, aligned with the performance label in employee insights and reports.](portrait-insight.md)
+
 P15 · K197 K200 K201 · 1.0.88 · 065360a / d8b941b · [The Intelligent Product Department flags the highest 10% of saturation rates for workload review.](portrait-insight.md)
 
 P15 · K197 K200 · 1.0.87 · 57cfea7 / 4b28b6f · [Only the workforce and operations cards show alerts on the first row of an organization profile.](portrait-insight.md)

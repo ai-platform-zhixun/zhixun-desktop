@@ -1,5 +1,7 @@
 # 人力画像工作台 · 智询洞察独立页
 
+F305 · P15 · K197 K200 K201 · 1.0.86 · e24d8b0 / 4629ced · 员工洞察和汇报把从业年限、司龄从关键历练标题移到时间线左下方，和成就信息的底部标签对齐。 公共插件 plugins/zx-hr-profile/src/EmployeeCards.tsx 在 EmployeeLeadership 的 Experience 后用 ec-foot 渲染年限，复用蓝色标签和整卡跳转。 保留年限计算、缺项省略、独立运行与权限。H089 H091 接口及数据未变。F305 在 scripts/zhixun-hr-preview.json 固定插件摘要并核对 ec-path 和 ec-foot。 scripts/check-employee.mjs 检查标题与年限坐标。Windows 菜单核对双列、三列、汇报、换人和点击年限进入详情。 Chrome 24 · 350 passed · Windows RC2 F305 SHA256 b62ec356451f953156bf841aee26ed5fdd713f76a880a628be7d5a6ec1674b38 · Web / Linux pending
+
 P15 · K197 K200 K201 · 1.0.88 · 065360a / d8b941b · 智能产品部饱和度按集团最高的 10% 重点关注，按持续时间分析压力。 公共插件 plugins/zx-hr-profile/src/department-report.ts 的 workload 按各月部门数向上取整，临界并列纳入，连续 3 个月判为持续高位。缺月中断。超过 110% 独立触发且同月只计一次。src/DepartmentReview.tsx 复用分析，src/knowledge/Standards.jsx 支持比例和持续月份试算。 替代固定前 3 名和跃升措辞。独立插件更新，不改原库、底座权限、H089 H091 或 F305 预装版本。 tests/organization-insights.test.mjs、scripts/check-department-charts.mjs 和 scripts/check-knowledge-entry.mjs 核查分界、缺月、首页与详情、知识库。独立 Electron 与 350 项测试通过。整机和生产 Web 待验。
 
 P15 · K197 K200 · 1.0.87 · 57cfea7 / 4b28b6f · 组织画像首排仅人员队伍和运行情况显示提醒。 公共插件 plugins/zx-hr-profile/src/WorkPriorities.tsx 的 PriorityCard 保留方向、近期工作、分类占比和年度明细，移除底部提问。src/OrgDashboard.tsx 和 src/PeerBoard.tsx 同步去除第三卡提示。标题继续定位下方重点工作分析和证据。 独立插件升级时继承。未更改知识库、数据权限、底座、H089 H091 或 F305 预装配置。 tests/work-priorities.test.mjs、scripts/check-structure.mjs 和 scripts/check-peers.mjs 核查第三卡无提醒，前两卡提醒与明细跳转保留。54 项测试与 Windows 独立 Electron 验证通过，综合包及生产 Web 待验。

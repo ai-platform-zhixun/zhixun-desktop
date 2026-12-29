@@ -1,5 +1,5 @@
 {
-  "source": "e620abbe2d480e6e8d7028cfdd7f3921325e81a0",
+  "source": "e24d8b09ba1ce1d5459d24bbb3c2d21551a69951",
   "views": [
     "组织画像",
     "组织结构",
@@ -140,7 +140,9 @@
     "本月跃升",
     "持续高位",
     "年均",
-    "ev-saturation"
+    "ev-saturation",
+    "ec-path",
+    "ec-foot"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -166,10 +168,10 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.85",
-    "sha256": "7bc79108d7ea7d6341d66881203ffb9f2f5cda98d933712b9629449309d2b33c",
+    "version": "1.0.86",
+    "sha256": "c3d1bd684bbfb09994ef3a9f1cd51530941abb8df5a07752988200471250f1ff",
     "files": {
-      "dist/client.js": "18372c58f33a8cfbafcae649dd3046fe72468ec47a5c9f0c425745382390cd25",
+      "dist/client.js": "4c883d7ef779b945f3ac1b8a60c45eea52c29b5a5bc7d9d95e133de717f4d932",
       "dist/index.js": "d5698e988c25dea54ea2ad52e46b879273314fd7292d3a80d761e3a5146dda15"
     }
   }
