@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+F305 · P15 · K197 K200 K201 · 1.0.99 · 2dd767a / ca2daf2 · tests/employee-depth.test.mjs 覆盖跨岗、缺月、样本和加权，scripts/check-employee.mjs 核验信息栏和月份。24 名员工 210 次详情检查，四种窗口滚动与测评跳转通过。 Chrome 24 profiles / 7 widths · 2dd767a main 360 tests · ca2daf2 Windows 366 tests · preview 7 tests · RC2 F305 sidebar 653/653 px · SHA256 ada15dedc44b4a1217a0094345753ca14d798828398713455969588c9c0920e3 · Web 582 tests, typecheck and Vite in-memory build passed · Linux production pending
+
 P15 K204 · H089 · F305 · 1.0.98 · 4adefb9 · 独立窗口、Windows 候选及默认菜单复验智能产品部 22 人，智能应用岗与 Python 交集 7 人、并集 18 人，核对选人、换人、只看差异、返回和范围重置。 人力测试通过 357 项，跳过 5 项。窄窗与深色在独立窗口核对。本地数据另验 4 项通过。仅 Windows 开发预览，Web 与 Linux 生产待验收。 Windows RC2 SHA-256 6397e5a5088e01a3907b5e9a9f1db96569529fcc506dce64497d3b1b6a48d62a
 
 F305 · P15 · K197 K200 K201 · 1.0.97 · 26eca83 / f1b1c96 · tests/capability-panels.test.mjs、scripts/check-staff.mjs 和 scripts/check-department-charts.mjs 核对八卡、岗位和技能切换、LoRA 微调目标设为 3 人后首页提取和恢复、图文一致及详情返回。 26eca83 main 356 tests · f1b1c96 Windows 358 tests · Electron 4 widths · Windows RC2 F305 SHA256 a243028262000fddec271ee2e134927b82388d375e862f6e62293c279b90a8da · Web / Linux pending

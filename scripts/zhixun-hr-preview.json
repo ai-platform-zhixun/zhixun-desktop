@@ -1,5 +1,5 @@
 {
-  "source": "4adefb9e0e58d0e4b9a9cee1e69f324d8ac61442",
+  "source": "ca2daf2f4305ea0e6adf86f12bb687bfffe59e09",
   "views": [
     "组织画像",
     "组织结构",
@@ -180,7 +180,16 @@
     "满足任一",
     "共同登记技能",
     "只看差异",
-    "在本部门选人"
+    "在本部门选人",
+    "ed-layout",
+    "ed-profile-body",
+    "ed-side",
+    "月度负荷变化",
+    "任职路径",
+    "技能与岗位要求",
+    "同一行为的两方评价",
+    "本人的绩效在什么位置",
+    "任职变动记录"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -206,11 +215,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.98",
-    "sha256": "eb1c8eb80f180db23177083b7885c8dfda3cf950c2c82eb8e1b89f7de67684d1",
+    "version": "1.0.99",
+    "sha256": "3767681f2714460509702c2f72c5d0c03948fa2758c2e535649784faf72837c2",
     "files": {
-      "dist/client.js": "094b0cf22d1477efec067f60a89ca45965a5a696d9f755874be84cc97a131b7b",
-      "dist/index.js": "eb122bf35c4474187c7ca24f78514d84e4c06f7e910448d5e9bd7d0e31fb88ec"
+      "dist/client.js": "55317d2712da624b81a0c782a1cd3dbd54047301948ddcd069229248f13814bd",
+      "dist/index.js": "d8ad6ad366e741603e87a6e48f277e48db8e51694e6012b92b08562137f4f374"
     }
   }
 }
