@@ -1,5 +1,7 @@
 # Verification log
 
+F305 · P15 · K197 K200 K201 · 1.0.91 · 2215bc4 / 411dcaf · scripts/check-employee.mjs checks exact headings, chart years, summary size and position, and absence of secondary footnotes. Windows menu checks cover employee switching, the two-column grid, wide layout, reports and detail links. Chrome 24 × 7 · 350 + 8 passed · Windows RC2 F305 SHA256 ef7c218bf7f6aa0e98ea604178198a994de5b0d64180db7ab41e1e4067491349 · Web / Linux pending
+
 P15 · K197 K200 K201 · 1.0.89 · a140354 + 6083b53 / 392899a · tests/portrait-label.test.mjs checks bundled text. scripts/check-structure.mjs, check-peers.mjs, check-knowledge-entry.mjs and check-employee.mjs verify order, questions, scope and trials. All 350 tests and standalone Windows Electron checks passed. Integrated desktop and production Web pending.
 
 F305 · P15 · K197 K200 K201 · 1.0.86 · e24d8b0 / 4629ced · scripts/check-employee.mjs checks the title and position. Windows checks cover the menu, two and three columns, reports, switching employees and opening the career detail from the label. Chrome 24 · 350 passed · Windows RC2 F305 SHA256 b62ec356451f953156bf841aee26ed5fdd713f76a880a628be7d5a6ec1674b38 · Web / Linux pending
