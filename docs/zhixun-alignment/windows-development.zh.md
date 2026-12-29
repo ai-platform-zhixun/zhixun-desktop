@@ -1,5 +1,7 @@
 # Windows 桌面综合预览
 
+P15 K204 · H089 · F305 · 1.0.102 · 78d28f2 · 画像信息栏拆分员工智能应用七项与组织智能应用三项，右上角可缩放整个人力工作台。 F305 固定人力包 1.0.102、文件摘要与 217 个视图标识。宿主及其他工作台的比例、员工安装和生产配置未变。 独立窗口、Windows 候选与默认菜单 1 验证四个页签、两端限值、90% 与 125% 详情定位、跨页比例和对比选人保留。 Windows RC2 SHA-256 82b05f6325a5407c59b976913f9b7c24102223a8bce70f54ef62b048e3476201
+
 F305 · P15 · K197 K200 K201 · 1.0.101 · 73a19f7 / 70dd9b7 · 组织画像按当前洞察推荐问题。集团比较直属单位，公司比较直属部门，部门分析岗位、能力和投入。 公共插件 plugins/zx-hr-profile/src/organization-review.ts、ProfileQuestions.tsx、ProfileDialogue.tsx 和 OrganizationCanvas.tsx 共用同一份分析。左侧智询和右侧图表、判断与建议联动，支持追问依据、数据表和历史回看。 F305 按分支保留 scripts/zhixun-hr-preview.json 的 1.0.101 固定包。员工画像维持原路径，切换组织隔离会话。H089、H091 权限及数据归属不变，无新增模型、联网、存储或工作台依赖。 tests/org-dialogue.test.mjs、scripts/check-org-dialogue.mjs、check-peers.mjs 和 check-structure.mjs 验证动态问题、三层范围、图表、刻度、追问、回看和返回。 73a19f7 main 363 tests · 70dd9b7 Windows 373 tests · Electron + Windows three scopes · Windows RC2 F305 SHA256 7ac9c574358936ff80f7dc65fc1ca9f97ad01b2653ff551ff7a1eef4465c8d1a · Web / Linux pending
 
 P15 K204 · H089 · F305 · 1.0.100 · 9ec3939 · 人才对比默认一人一栏看图，替代原双人长表。可从标签找人带入或独立选择 2 至 4 人。 开发预览固定人力包 1.0.100、文件摘要及 200 个标识。宿主接口、员工预装及生产配置不变。 独立窗口、Windows 候选与默认菜单核对双人同排五组图文、切换评价来源、选中月份联动、展开技能、换人与增减至四人。 Windows RC2 SHA-256 94bcc32812f3048c38b85857e87e459aa9468c42069e0a04d6816c656eb521eb

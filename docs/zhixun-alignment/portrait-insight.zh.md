@@ -1,5 +1,7 @@
 # 人力画像工作台 · 智询洞察独立页
 
+P15 K204 · H089 · F305 · 1.0.102 · 78d28f2 · 画像信息栏拆分员工智能应用七项与组织智能应用三项，右上角可缩放整个人力工作台。 四个页签依次为画像、通用工具、员工智能应用和组织智能应用。按钮固定 110 × 64 布局像素并左排，窄窗可横向滚动。标签找人和人才对比可用，原八个未开放入口仍禁用。比例范围 75% 至 125%，每次调 5 个百分点，默认 100%。仅本机保存 zx-hr-profile.view.zoom。 H089 的提供方、调用权限及关闭取消行为不变。缩放由人力插件本地完成，存储受限仍能当次调整。无新增数据请求或宿主授权，不改变文档格式。 升级时一并迁移 ProfileRibbon、WorkbenchViewport、workbench-zoom.ts 和各页入口，保留滚动坐标换算与禁用态。旧版忽略新比例。 见公共插件 docs/portrait-v2.md 的 1.0.102 条目。
+
 F305 · P15 · K197 K200 K201 · 1.0.101 · 73a19f7 / 70dd9b7 · 组织画像按当前洞察推荐问题。集团比较直属单位，公司比较直属部门，部门分析岗位、能力和投入。 公共插件 plugins/zx-hr-profile/src/organization-review.ts、ProfileQuestions.tsx、ProfileDialogue.tsx 和 OrganizationCanvas.tsx 共用同一份分析。左侧智询和右侧图表、判断与建议联动，支持追问依据、数据表和历史回看。 F305 按分支保留 scripts/zhixun-hr-preview.json 的 1.0.101 固定包。员工画像维持原路径，切换组织隔离会话。H089、H091 权限及数据归属不变，无新增模型、联网、存储或工作台依赖。 tests/org-dialogue.test.mjs、scripts/check-org-dialogue.mjs、check-peers.mjs 和 check-structure.mjs 验证动态问题、三层范围、图表、刻度、追问、回看和返回。 73a19f7 main 363 tests · 70dd9b7 Windows 373 tests · Electron + Windows three scopes · Windows RC2 F305 SHA256 7ac9c574358936ff80f7dc65fc1ca9f97ad01b2653ff551ff7a1eef4465c8d1a · Web / Linux pending
 
 P15 K204 · H089 · F305 · 1.0.100 · 9ec3939 · 人才对比默认一人一栏看图，替代原双人长表。可从标签找人带入或独立选择 2 至 4 人。 固定本人头像和姓名，按列对齐能力雷达图、负荷曲线、技能自评、任职年限和三年考核。共享量尺、月份、评价来源和技能顺序。可切换合并图表、逐项对比与只看差异。 H089 仍由人力插件提供，TalentComparison 按所选编号请求 2 至 4 份同版画像。保持个人范围，加入同部门人员需主动操作。换人或退出时取消，核对失败可重试。未扩权、写回或调用外部模型。 同步迁移 TalentPages、TalentComparison、TalentOverview、talent.ts 和 talent.css。保留同轮次样本限制、缺月断线和无登记提示，不生成综合评分。 见公共插件 docs/portrait-v2.md。其他八项仅保留位置。

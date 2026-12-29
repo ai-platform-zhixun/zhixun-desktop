@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/README.md
 /zhixun-customizations:
-  en: f71f9e072a0b0f7c
-  zh: cf39ae89987ad25d
+  en: e2fe34b00ff88337
+  zh: 8790439af4afc2b5
 /zhixun-customizations/where-to-start:
   en: f4ff6924fa7d625f
   zh: d3f862c92508934c

@@ -20,7 +20,7 @@ void test('custom manifests stay isolated, incomplete delivery settings fail clo
 
 void test('approved HR packages cover eleven dimensions and keep the old photo roster out of V2', async () => {
   const { validate, pins } = await import('../../package-windows-preview.mjs')
-  assert.equal(pins.views.length, 209)
+  assert.equal(pins.views.length, 217)
   for (const label of ['单月高峰不足以支持增编','暂不据此调整部门编制','暂无对应岗位和技能的评定依据','同岗仅本人登记这项能力','优先减轻兼任负担','年龄分布不能说明岗位缺人'])
     assert.ok(pins.views.includes(label), label)
   for (const label of ['员工推荐问题','用人决策','专业牵头与跨部门统筹','留岗支援与整岗调出','查看本轮画布','返回原画像','跨维度依据对照','本轮用人洞察'])
@@ -50,7 +50,9 @@ void test('approved HR packages cover eleven dimensions and keep the old photo r
     assert.ok(pins.views.includes(label), label)
   for(const label of ['集团同班制','训练和应用能否共用评测人员','本月跃升'])assert.ok(!pins.views.includes(label))
   for(const label of ['pf-review','人员稳定与构成','有效经办授权下限','新老人员搭配','分析与标准'])assert.ok(pins.views.includes(label),label)
-  assert.equal(pins.basic.version,'1.0.101')
+  assert.equal(pins.basic.version,'1.0.102')
+  for (const label of ['员工智能应用','组织智能应用','缩小人力工作台','放大人力工作台','人力工作台缩放比例','zx-hr-profile.view.zoom','hr-zoom','pr-leading'])
+    assert.ok(pins.views.includes(label), label)
   for (const label of ['并排图表','合并图表','逐项对比','添加人员','同事评分均值','tc-paired','tc-radar','tc-proficiency','近12月','月度工作饱和度','历年考核'])
     assert.ok(pins.views.includes(label), label)
   for (const label of ['智能应用','标签找人','人才对比','满足全部','满足任一','共同登记技能','只看差异','在本部门选人'])

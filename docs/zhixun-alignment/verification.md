@@ -1,5 +1,7 @@
 # Verification log
 
+P15 K204 · H089 · F305 · 1.0.102 · 78d28f2 · Standalone Electron, the Windows candidate and menu option 1 exercised four tabs, both zoom limits, detail navigation at 90% and 125%, retained zoom across pages and retained comparison selections. All 377 plugin tests passed. Standalone Electron also covered a narrow dark window. This is a Windows development preview. Web production remains unverified. Windows RC2 SHA-256 82b05f6325a5407c59b976913f9b7c24102223a8bce70f54ef62b048e3476201
+
 F305 · P15 · K197 K200 K201 · 1.0.101 · 73a19f7 / 70dd9b7 · tests/org-dialogue.test.mjs, scripts/check-org-dialogue.mjs, check-peers.mjs and check-structure.mjs verify scope, questions, charts, axis spacing, follow-up, replay and return. 73a19f7 main 363 tests · 70dd9b7 Windows 373 tests · Electron + Windows three scopes · Windows RC2 F305 SHA256 7ac9c574358936ff80f7dc65fc1ca9f97ad01b2653ff551ff7a1eef4465c8d1a · Web / Linux pending
 
 P15 K204 · H089 · F305 · 1.0.100 · 9ec3939 · Verified five aligned rows for two employees, synchronized reviewer and month controls, skill expansion, replacement and selection up to four in the standalone window, Windows candidate and default menu. All 370 plugin tests passed with local data. The standalone check also covered narrow windows and dark mode. Windows development preview only. Web production remains unverified. Windows RC2 SHA-256 94bcc32812f3048c38b85857e87e459aa9468c42069e0a04d6816c656eb521eb
