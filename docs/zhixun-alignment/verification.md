@@ -1,5 +1,7 @@
 # Verification log
 
+F305 · P15 · K197 K200 K201 · 1.0.94 · c78217a / 33db277 · tests/organization-insights.test.mjs and scripts/check-staff.mjs cover 22 registered staff, 20 professionals, job filtering, two alerts with a 65% intake floor and two required authorizations, identical chart data and findings and restoring defaults. 352 tests passed · Electron 4 widths · Windows RC2 F305 SHA256 8bc2ebb799008ca99f46fd23ba8568ac3ae3d0ce293a534354fd2acb05850063 · Web / Linux pending
+
 F305 · P15 · K197 K200 K201 · 1.0.93 · 1a1da80 / 9b4e4f2 · tests/assessment-report.test.mjs checks mismatched data. scripts/check-employee.mjs verifies four sections, all three mental health scales, values and recommendations. Checks include 777 synthetic records, 68 navigation cases at four widths, the Windows candidate and the preview menu. Chrome 24 profiles / 7 widths · 352 + 8 passed · Windows RC2 F305 SHA256 31a18f5025ae41c990fddc581b1c356e88ad8cb8f81f60c06c32271f42ffface · Web / Linux pending
 
 F305 · P15 · K197 K200 K201 · 1.0.91 · 2215bc4 / 411dcaf · scripts/check-employee.mjs checks exact headings, chart years, summary size and position, and absence of secondary footnotes. Windows menu checks cover employee switching, the two-column grid, wide layout, reports and detail links. Chrome 24 × 7 · 350 + 8 passed · Windows RC2 F305 SHA256 ef7c218bf7f6aa0e98ea604178198a994de5b0d64180db7ab41e1e4067491349 · Web / Linux pending

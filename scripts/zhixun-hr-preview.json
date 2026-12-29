@@ -1,5 +1,5 @@
 {
-  "source": "1a1da80ce85b8e9d42e5cd485a5897ec3738339a",
+  "source": "c78217a4d119acc6231290d942561a1b550cef3d",
   "views": [
     "组织画像",
     "组织结构",
@@ -90,7 +90,6 @@
     "本轮用人洞察",
     "本岗技能关联的重点工作",
     "部门岗位技能中未找到同名项",
-    "训练和应用能否共用评测人员",
     "判断依据",
     "同名记录",
     "再定向培养",
@@ -137,7 +136,7 @@
     "dm-rank-history",
     "集团饱和度排名",
     "比集团均值",
-    "本月跃升",
+    "负荷压力持续偏高",
     "持续高位",
     "年均",
     "ev-saturation",
@@ -149,7 +148,12 @@
     "心理健康",
     "激励建议",
     "ar-report",
-    "工作价值观详解"
+    "工作价值观详解",
+    "pf-review",
+    "人员稳定与构成",
+    "有效经办授权下限",
+    "新老人员搭配",
+    "分析与标准"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -175,11 +179,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.93",
-    "sha256": "d32c0074e49b9395fce282fc09a0944e43dc2a6a71ff5852dccd34e0b34c51e6",
+    "version": "1.0.94",
+    "sha256": "1145cced21234be1ae79195761aa2e31410f254adfdb47aa99a851fe74f3f969",
     "files": {
-      "dist/client.js": "0c25f40ad47a329f687d0f5a76e34414d0c0791213a4c59cb4445074961e6b49",
-      "dist/index.js": "7d9f18b53f7fcb5c7fdd55395b42dfb88a5a57e052f3b9cc2d4bccdcbb800172"
+      "dist/client.js": "aea10c146cd063cfeac00e6f3e7794b5b4ec7759f7100e9650bcb8ad301191f3",
+      "dist/index.js": "03e2fd45c3cb319e65a8755cb225639f4efac3f57550e5821a97e01915aac0cd"
     }
   }
 }
