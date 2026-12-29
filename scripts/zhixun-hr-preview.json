@@ -1,5 +1,5 @@
 {
-  "source": "c78217a4d119acc6231290d942561a1b550cef3d",
+  "source": "13509279e8245a867bb6f8f209d0d763ad9c3716",
   "views": [
     "组织画像",
     "组织结构",
@@ -153,7 +153,13 @@
     "人员稳定与构成",
     "有效经办授权下限",
     "新老人员搭配",
-    "分析与标准"
+    "分析与标准",
+    "人际信任",
+    "情绪状态",
+    "压力反应",
+    "ar-health-score",
+    "自我约束不足",
+    "有时遗漏细节"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -179,10 +185,10 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.94",
-    "sha256": "1145cced21234be1ae79195761aa2e31410f254adfdb47aa99a851fe74f3f969",
+    "version": "1.0.96",
+    "sha256": "f9c77715b9fd1f152216e3c2b6e5efc114c9e5fac29a5b1ebaeac5b3939cd100",
     "files": {
-      "dist/client.js": "aea10c146cd063cfeac00e6f3e7794b5b4ec7759f7100e9650bcb8ad301191f3",
+      "dist/client.js": "14a3fcf52d86a60813cddae8a0c4b3af78d08951fa285e4a67df5fd529ff79b7",
       "dist/index.js": "03e2fd45c3cb319e65a8755cb225639f4efac3f57550e5821a97e01915aac0cd"
     }
   }

@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+F305 · P15 · K197 K200 K201 · 1.0.96 · 1350927 / f501f97 · [Mental health is separate from strengths and limitations. The chart shows interpersonal trust, mood and responses to pressure. Details preserve the original names, scores and full commentary, replacing the 1.0.93 grade labels. Cards and reports describe observable behavior.](portrait-insight.md)
+
 F305 · P15 · K197 K200 K201 · 1.0.94 · c78217a / 33db277 · [Eight staffing topics in four groups for the Intelligent Products department. The insights page shares each flagged chart, assessment and recommendation with its detail view.](portrait-insight.md)
 
 F305 · P15 · K197 K200 K201 · 1.0.93 · 1a1da80 / 9b4e4f2 · [Employee personality details follow pages 1–11 of the assessment. Four sections cover evaluation, distinctive traits, abilities and motivation. The mental health link opens all three scales with individual scores, bands and descriptions.](portrait-insight.md)
