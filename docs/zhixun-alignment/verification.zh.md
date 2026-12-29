@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+P15 · K197 K200 K201 · 1.0.89 · a140354 + 6083b53 / 392899a · tests/portrait-label.test.mjs 检查构建文案。scripts/check-structure.mjs、check-peers.mjs、check-knowledge-entry.mjs、check-employee.mjs 实测顺序、追问、组织范围和试算。350 项通过，Windows 独立 Electron 通过，整机及生产 Web 待验。
+
 F305 · P15 · K197 K200 K201 · 1.0.86 · e24d8b0 / 4629ced · scripts/check-employee.mjs 检查标题与年限坐标。Windows 菜单核对双列、三列、汇报、换人和点击年限进入详情。 Chrome 24 · 350 passed · Windows RC2 F305 SHA256 b62ec356451f953156bf841aee26ed5fdd713f76a880a628be7d5a6ec1674b38 · Web / Linux pending
 
 P15 · K197 K200 K201 · 1.0.88 · 065360a / d8b941b · tests/organization-insights.test.mjs、scripts/check-department-charts.mjs 和 scripts/check-knowledge-entry.mjs 核查分界、缺月、首页与详情、知识库。独立 Electron 与 350 项测试通过。整机和生产 Web 待验。
