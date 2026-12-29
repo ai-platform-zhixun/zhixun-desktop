@@ -1,5 +1,5 @@
 {
-  "source": "76dd903f345d3cbcbd748ad3d2a27ab0255ca7c9",
+  "source": "e620abbe2d480e6e8d7028cfdd7f3921325e81a0",
   "views": [
     "组织画像",
     "组织结构",
@@ -51,7 +51,6 @@
     "专业技能差距",
     "培养与验证",
     "岗位负荷与持续性",
-    "工时投入方向",
     "年龄结构",
     "新老员工搭配",
     "运行情况详情",
@@ -93,10 +92,8 @@
     "部门岗位技能中未找到同名项",
     "训练和应用能否共用评测人员",
     "判断依据",
-    "独立判断误报和漏报",
     "同名记录",
     "再定向培养",
-    "应优先补强应用岗的中级力量",
     "内部调配后仍有长期缺口",
     "专业评定重点",
     "单月高峰不足以支持增编",
@@ -120,9 +117,7 @@
     "经验接续",
     "近期重点",
     "di-card",
-    "di-jobs",
     "di-skills",
-    "岗位高负荷分布",
     "ec-history",
     "ec-studio",
     "ec-cloud-key",
@@ -134,7 +129,18 @@
     "岗位与用工",
     "敬业度综合评价",
     "近三年绩效",
-    "ec-observation"
+    "ec-observation",
+    "工作投入方向",
+    "智能应用开发缺少高级能力",
+    "岗位负荷分布",
+    "dm-brief",
+    "dm-rank-history",
+    "集团饱和度排名",
+    "比集团均值",
+    "本月跃升",
+    "持续高位",
+    "年均",
+    "ev-saturation"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -160,11 +166,11 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "1.0.84",
-    "sha256": "52c430f31a1b87e0aac8724bec80722613921d6b041631dd81f387eb016c1d35",
+    "version": "1.0.85",
+    "sha256": "7bc79108d7ea7d6341d66881203ffb9f2f5cda98d933712b9629449309d2b33c",
     "files": {
-      "dist/client.js": "61d623c3bf50e68d760dd1d5992688425f5b4e829fee88ef4d15457679198bed",
-      "dist/index.js": "aa8c65226a7b4ae0f025f2e289f266f5435a4ca565e772ffabebc159bdbb60a1"
+      "dist/client.js": "18372c58f33a8cfbafcae649dd3046fe72468ec47a5c9f0c425745382390cd25",
+      "dist/index.js": "d5698e988c25dea54ea2ad52e46b879273314fd7292d3a80d761e3a5146dda15"
     }
   }
 }
