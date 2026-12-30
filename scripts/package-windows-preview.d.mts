@@ -9,7 +9,7 @@ interface HRPreview {
   views: string[]
   skills: Record<string, string>
   basic: HRArchive
-  portraits: HRArchive
+  portraits?: HRArchive
 }
 type Environment = Record<string, string | undefined>
 export const pins: HRPreview
@@ -21,6 +21,8 @@ export function localTools(env: Environment, directory?: string): Environment
 export function verifyInstaller(installer: string, entry: HRArchive): Promise<{
   source: string
   version: string
+  archiveSha256: string
+  installerSha256: string
   views: string[]
   files: Record<string,string>
 }>

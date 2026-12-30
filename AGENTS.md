@@ -50,6 +50,8 @@ F304、F305 · Windows 默认开发预览只用综合验收包。单工作台或
 
 P15 · 人力画像桌面交付需同步核对共享插件、预装清单、成品和数据入口。在打包和候选验收时核对版本、归档及组件摘要。默认启动不得依赖当前开发源码版本或构建清单，不得因开发版本前移阻断已验收的桌面包。保留共享库路径、文件有效性和重置前的数据保护检查。独立入口和默认综合预览均使用共享插件 data/engine，data/monthly 仅供显式兼容测试。不得把个人资料、照片或数据库提交 Git 或打入综合包。修改人力插件或数据口径后，从 preview.cmd --menu 选 1 核实实际插件版本、单位和部门人数、核编与在岗及职级，记录候选和默认程序摘要。运行 node --import tsx --test scripts/zhixun-alignment/tests/preview-entry.spec.ts scripts/zhixun-alignment/tests/preview-hr.spec.ts scripts/zhixun-alignment/tests/package-windows-preview.spec.ts。仅完成独立预览时明确写出默认桌面尚未更新。获得主分支合并授权后分别核对两个仓库的远端 main 和提交祖先关系。
 
+U04、F317 · P15 整机验收后的 `--accept` 会复核 GitHub 主线源码和候选摘要，再回收旧验证包、编译产物和可核实的回滚备份。未存档、离线、明确引用、包内含本地数据或占用时保留相应产物。见[安装包保留规则](docs/pilot-installer-retention.md)。
+
 替换默认预览包前，以该安装包在独立数据目录核对「通用设置 → 启动时打开的页面」，验证「欢迎页」及「上次的会话」在完整退出后各自生效。使用独立检出打包时，核对它已包含工作区启动页设置及 `PreferenceRow`。发布只替换快捷方式读取的安装包，运行中的预览与数据继续由当前实例管理。
 
 工作台抽屉与个人工作台在 `plugin-project/dsh-worktable/01_content/` 开发，由默认 Windows 预装清单装配到智询安装包。进入任一工作台（包括切换、重进、快捷入口和成果卡）时，主页面工作区从首帧隐藏，用户手动展开只对当前工作台生效，返回主聊恢复原状态。保留工作台自己的导航和助手。新增工作台同步维护抽屉目录和 `packages/client/ui-layout/src/client/stores.ts` 中的直达入口，桌面验收用 `--integrated --workbenches --drawer --homes --ribbon`。默认使用宿主与本机资源。业务本体工作台可使用自身的企业内网配套服务，仍须独立于其他工作台。

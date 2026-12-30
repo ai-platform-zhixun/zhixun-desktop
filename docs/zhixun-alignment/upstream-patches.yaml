@@ -806,5 +806,6 @@
     - apps/desktop/tests/installer-retention.spec.ts
   paths:
     - apps/desktop/scripts/installer-retention.ts
+    - apps/desktop/scripts/hr-retention.ts
     - apps/desktop/scripts/pilot-cleanup.ts
     - apps/desktop/tests/installer-retention.spec.ts

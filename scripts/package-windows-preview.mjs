@@ -7,6 +7,7 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promi
 import { createRequire } from 'node:module'
 import { delimiter, isAbsolute, join, resolve } from 'node:path'
 import { prepareDevelopmentPreview } from './zhixun-development-preview.mjs'
+import { desktopPilotInstallerHash } from '../apps/desktop/scripts/pilot-delivery.ts'
 
 const root = resolve(import.meta.dirname, '..')
 const desktop = join(root, 'apps/desktop')
@@ -68,6 +69,7 @@ export async function prepare(output) {
 }
 
 export async function verifyInstaller(installer, entry, hrManifest) {
+  const installerSha256 = await desktopPilotInstallerHash(installer)
   const {readAsar} = createRequire(join(desktop, 'package.json'))('app-builder-lib/out/asar/asar.js')
   const scratch = await mkdtemp(join(builds, 'verify-people-'))
   const prefix = join('dsh','node_modules',name)
@@ -115,7 +117,9 @@ export async function verifyInstaller(installer, entry, hrManifest) {
       ].join('\n'), data], { cwd: scratch, env, windowsHide: true, encoding: 'utf8', timeout: 30000 })
       assert.deepEqual(JSON.parse(info), [hrManifest.python, hrManifest.duckdb, hrManifest.revision])
     }
-    return {source:pins.source, version:pkg.version, views:pins.views, files, ...(hrManifest ? { localData: hrManifest } : {})}
+    assert.equal(await desktopPilotInstallerHash(installer), installerSha256, 'Installer changed during HR verification')
+    return {source:pins.source, version:pkg.version, archiveSha256:entry.sha256, installerSha256,
+      views:pins.views, files, ...(hrManifest ? { localData: hrManifest } : {})}
   } finally {
     await rm(scratch, {recursive:true,force:true,maxRetries:3})
   }
