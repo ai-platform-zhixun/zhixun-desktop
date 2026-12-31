@@ -150,6 +150,8 @@ F304 / F305 · [P15 · 人力画像打包](portrait-pack.zh.md) · Windows 开�
 
 [P15 人力画像工作台](plugin-capabilities.zh.md)已进入 Windows RC2 综合预览。
 
+P07 K205 · [Word 分页与首滚 0.30.23](../../plugin-project/zx-office/docs/verification/WORD-PAGINATION.md)。公共构建层收窄页首选择器，保留真实字体重排。升级复验文件区、首滚和跨页 PDF。Windows 本机候选，预装与正式服务不变。
+
 P07–P10 K194–K195 · [文档工作台 0.30.21 智询标识](../../plugin-project/zx-office/docs/architecture/OFFICE-BRAND.md)。双端首页共享本地图标，编辑器标题由插件构建。升级复验摘要和标题，冻结旧包保留 K162、K163。底座及宿主接口未变。
 
 A09 · C02 · D03 · F298–F301 · H087　[Windows 独立研发包](research-edition.zh.md)　跳过后显示研发版，模型由 model.json 配置。

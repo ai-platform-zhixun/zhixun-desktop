@@ -150,6 +150,8 @@ F304 / F305 · [P15 · HR packaging](portrait-pack.md) · Windows preview covers
 
 [P15 People Insights](plugin-capabilities.md) is included in the combined Windows RC2 preview.
 
+P07 K205 · [Word pagination and first scroll 0.30.23](../../plugin-project/zx-office/docs/verification/WORD-PAGINATION.md). Shared build rules narrow page lead selectors and retain real font reflow. Recheck file storage, first scroll and PDF pagination on upgrade. Local Windows candidate only. Preloads and production are unchanged.
+
 P07–P10 K194–K195 · [Zhixun branding in Office 0.30.21](../../plugin-project/zx-office/docs/architecture/OFFICE-BRAND.md). Both clients share a local home mark. Recheck the digest and editor titles on upgrades. K162 and K163 remain for frozen archives. Base and host APIs are unchanged.
 
 A09 · C02 · D03 · F298–F301 · H087　[Standalone Windows research edition](research-edition.md)　Skip opens the local workspace. Set the model in model.json.
