@@ -150,6 +150,8 @@ F304 / F305 · [P15 · 人力画像打包](portrait-pack.zh.md) · Windows 开�
 
 [P15 人力画像工作台](plugin-capabilities.zh.md)已进入 Windows RC2 综合预览。
 
+P07 K207 · [Word 表格网格提交 0.30.25](../../plugin-project/zx-office/docs/verification/WORD-TABLE-GRID.md)。行高预量，列宽单步提交。升级核对合并关系、选区、历史与保存重开。独立候选，预装不变。
+
 P07 K206 · [Word 行高与列宽光标 0.30.24](../../plugin-project/zx-office/docs/verification/WORD-TABLE-CURSORS.md)。定位限于命中格和原生手柄格。升级复验合并单元格、拖动、撤销与保存重开。独立候选，预装不变。
 
 P07 K205 · [Word 分页与首滚 0.30.23](../../plugin-project/zx-office/docs/verification/WORD-PAGINATION.md)。公共构建层收窄页首选择器，保留真实字体重排。升级复验文件区、首滚和跨页 PDF。Windows 本机候选，预装与正式服务不变。

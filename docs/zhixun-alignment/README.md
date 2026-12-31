@@ -150,6 +150,8 @@ F304 / F305 · [P15 · HR packaging](portrait-pack.md) · Windows preview covers
 
 [P15 People Insights](plugin-capabilities.md) is included in the combined Windows RC2 preview.
 
+P07 K207 · [Word table grid commit 0.30.25](../../plugin-project/zx-office/docs/verification/WORD-TABLE-GRID.md). Measure row overhead before commit and batch the column grid. Recheck merged cells, drag, undo, save and reopen on upgrade. Independent candidate with no preload change.
+
 P07 K206 · [Word row and column cursors 0.30.24](../../plugin-project/zx-office/docs/verification/WORD-TABLE-CURSORS.md). Scope feedback to the hit cell and native handle cells. Recheck merged cells, drag, undo, save and reopen on upgrade. Independent candidate with no preload change.
 
 P07 K205 · [Word pagination and first scroll 0.30.23](../../plugin-project/zx-office/docs/verification/WORD-PAGINATION.md). Shared build rules narrow page lead selectors and retain real font reflow. Recheck file storage, first scroll and PDF pagination on upgrade. Local Windows candidate only. Preloads and production are unchanged.
