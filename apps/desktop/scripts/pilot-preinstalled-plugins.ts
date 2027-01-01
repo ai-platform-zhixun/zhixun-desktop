@@ -89,10 +89,13 @@ export function assertDesktopPilotPluginIdentity(
   plugin: ResolvedDesktopPilotPlugin, value: unknown, releaseVersion: unknown,
 ): void {
   const manifest = value as {
+    zhixunHost?: unknown; exports?: Record<string, unknown>
     name?: unknown; version?: unknown; engines?: { dsh?: unknown }; dsh?: { bundle?: { patch?: unknown } }
   } | null | undefined
   const patch = manifest?.dsh?.bundle?.patch
   if (manifest?.name !== plugin.name || manifest.version !== plugin.version
+    || (plugin.name === 'zx-office' && (manifest.exports?.['.'] !== './dist/index.js'
+      || (manifest.zhixunHost !== undefined && manifest.zhixunHost !== 'desktop')))
     || typeof releaseVersion !== 'string' || typeof manifest.engines?.dsh !== 'string'
     || typeof patch !== 'string' || patch.replace(/^\.\//u, '') !== plugin.patch
     || evaluatePluginCompatibility(manifest, {}, releaseVersion) !== undefined) {

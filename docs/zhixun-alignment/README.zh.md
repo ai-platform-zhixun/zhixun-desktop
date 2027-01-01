@@ -152,6 +152,8 @@ F304 / F305 · [P15 · 人力画像打包](portrait-pack.zh.md) · Windows 开�
 
 0.30.31 · K212 H095 · 文件区选材与取消同步关闭加号菜单，避免遮挡输入。以真实指针复验。
 
+0.30.32 · P07 K213 H096 · 正式 Web 登录后按员工隔离办公服务，Java 文件版本确认后才报告保存。F293 区分同一 RC2 的双端归档。
+
 P07 K212 H095 · [Word 网页输出与写作 0.30.30](../../plugin-project/zx-office/docs/verification/WORD-WEB-OUTPUT.md)。核对导出、打印、受权材料、模板、导图及审阅。独立候选，预装不变。
 
 P07 K211 H094 · [Word 网页版文件操作 0.30.29](../../plugin-project/zx-office/docs/verification/WORD-WEB-FILES.md)。核对 Java 版本、选图、保存重开和桌面原生文件框。独立候选，预装不变。

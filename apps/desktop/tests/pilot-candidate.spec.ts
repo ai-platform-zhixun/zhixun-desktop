@@ -158,3 +158,15 @@ it('brands the two frozen editor titles and refuses missing or duplicate binding
   expect(() => adaptOfficeTitle(sheets, 'slides')).toThrow(/title/)
   expect(() => adaptOfficeTitle(sheets + sheets, 'sheets')).toThrow(/title/)
 })
+
+it('rejects a Web Office archive even when both hosts use the same RC2 runtime', () => {
+  const plugin = { name: 'zx-office', version: '0.30.32', patch: 'cordis.patch.yml',
+    files: ['cordis.patch.yml'], source: 'office', tarball: 'office.tgz' }
+  const manifest = { name: plugin.name, version: plugin.version, engines: { dsh: '0.3.0-rc.2' },
+    dsh: { bundle: { patch: './cordis.patch.yml' } } }
+  const check = (zhixunHost: string, entry: string) => assertDesktopPilotPluginIdentity(
+    plugin, { ...manifest, zhixunHost, exports: { '.': entry } }, '0.3.0-rc.2')
+  expect(() => check('desktop', './dist/index.js')).not.toThrow()
+  expect(() => check('web', './lib/index.js')).toThrow()
+  expect(() => check('desktop', './lib/index.js')).toThrow()
+})

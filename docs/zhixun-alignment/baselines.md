@@ -1,5 +1,7 @@
 # Web 与桌面端版本基线
 
+2027-01-02 · P07 K213 H096 F293 · [正式 Web 文件接入](../../plugin-project/zx-office/docs/architecture/HOST-FILES.md)。桌面 1da62d9af7，Web fb22d56970f8，跟踪 release-0.0.1 c9d271c4ca7b，DSH 9c4c950c8036，官方树 9b84a48b0231，Java d04b1b0c0e16，插件按工作区 0.30.32。Windows 隔离联测，未更新默认预览和生产版本。
+
 2027-01-01 · 0.30.31 · K212 H095 · [Word 员工写作流程](../../plugin-project/zx-office/docs/verification/WORD-WEB-OUTPUT.md)。RC2 1da62d9af7，Web fb22d56970f8，跟踪 origin/release-0.0.1 c9d271c4ca7b，DSH 9c4c950c8036，官方树 9b84a48b0231，Java d04b1b0c0e16。本机登录接线仅限单用户验证，未发布。
 
 2027-01-01 · P07 K212 H095 · [Word 网页输出、材料和写作 0.30.30](../../plugin-project/zx-office/docs/verification/WORD-WEB-OUTPUT.md)。Windows RC2 1da62d9af，Web feat/office-history-web fb22d56970f8，跟踪 origin/release-0.0.1 c9d271c4ca7b，DSH 9c4c950c8036，官方源码树 9b84a48b0231。公共插件与本机隔离文件区，未改平台发布版本。
