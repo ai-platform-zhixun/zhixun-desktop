@@ -150,6 +150,8 @@ F304 / F305 · [P15 · HR packaging](portrait-pack.md) · Windows preview covers
 
 [P15 People Insights](plugin-capabilities.md) is included in the combined Windows RC2 preview.
 
+P07 K212 H095 · [Word Web output and writing 0.30.30](../../plugin-project/zx-office/docs/verification/WORD-WEB-OUTPUT.md). Check output, print, authorized sources, templates, maps and review. No preload change.
+
 P07 K211 H094 · [Word Web file actions 0.30.29](../../plugin-project/zx-office/docs/verification/WORD-WEB-FILES.md). Check Java versions, image selection, reopening and native desktop dialogs. No preload change.
 
 P07 K210 · [Word Chinese line metrics and borders 0.30.28](../../plugin-project/zx-office/docs/verification/WORD-LAYOUT-METRICS.md). Recheck Word page cuts, device scale, single-core dragging and reopening. Independent candidate with no preload change.

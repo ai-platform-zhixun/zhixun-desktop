@@ -1,5 +1,7 @@
 # Web 与桌面端版本基线
 
+2027-01-01 · P07 K212 H095 · [Word 网页输出、材料和写作 0.30.30](../../plugin-project/zx-office/docs/verification/WORD-WEB-OUTPUT.md)。Windows RC2 1da62d9af，Web feat/office-history-web fb22d56970f8，跟踪 origin/release-0.0.1 c9d271c4ca7b，DSH 9c4c950c8036，官方源码树 9b84a48b0231。公共插件与本机隔离文件区，未改平台发布版本。
+
 2026-12-29 · F305 · P15 · K197 K200 K201 · 1.0.103 · 7e46e89 / 9db583a · [员工综合洞察和汇报默认三列两行](portrait-insight.zh.md) · Windows RC2 ae5ad1921，桌面 main ab6217037。Web 当前检出 feat/office-history-web fb22d56970f8，跟踪 origin/release-0.0.1 c9d271c4ca7b，DSH 9c4c950c8036，官方源码树 9b84a48b0231。公共人力插件升级，Web 宿主和 Linux 后端未改。Windows 综合预览 integrated-oquQr7 实测与 Web 生产验收分开。
 
 2026-12-29 · P15 K204 · H089 · F305 · 1.0.102 · 78d28f2 · [信息栏员工与组织分栏、工作台缩放](portrait-insight.zh.md) · Windows RC2 构建基线 e136263ea，公共插件 78d28f2，独立候选 integrated-4thrXD。Web 当前检出 feat/office-history-web fb22d56970f8，跟踪 origin/release-0.0.1 c9d271c4ca7b，DSH 9c4c950c8036，官方源码树 9b84a48b0231。本次只更新人力插件与 Windows 开发预览。Web 本机 verify:dsh、582 项测试、类型检查及不落盘的 Vite 构建通过。未改 Web 或 Linux 服务端，生产待验收。
