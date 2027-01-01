@@ -150,6 +150,8 @@ F304 / F305 · [P15 · 人力画像打包](portrait-pack.zh.md) · Windows 开�
 
 [P15 人力画像工作台](plugin-capabilities.zh.md)已进入 Windows RC2 综合预览。
 
+P07 K211 H094 · [Word 网页版文件操作 0.30.29](../../plugin-project/zx-office/docs/verification/WORD-WEB-FILES.md)。核对 Java 版本、选图、保存重开和桌面原生文件框。独立候选，预装不变。
+
 P07 K210 · [Word 中文行高与边框 0.30.28](../../plugin-project/zx-office/docs/verification/WORD-LAYOUT-METRICS.md)。升级时对照 Word 断点、缩放、单核拖动及保存重开。独立候选，预装不变。
 
 P07 K209 · [Word 长文档分页隔离 0.30.27](../../plugin-project/zx-office/docs/verification/WORD-PAGE-ISOLATION.md)。复用强制分页前的未变正文测量，升级核对前页、逐页断点与保存重开。独立候选，预装不变。
