@@ -150,6 +150,8 @@ F304 / F305 · [P15 · HR packaging](portrait-pack.md) · Windows preview covers
 
 [P15 People Insights](plugin-capabilities.md) is included in the combined Windows RC2 preview.
 
+P07 K209 · [Word page isolation 0.30.27](../../plugin-project/zx-office/docs/verification/WORD-PAGE-ISOLATION.md). Reuse unchanged text measurements before a hard break. Retest prefix positions, page breaks and reopening on upgrade. Independent candidate with no preload change.
+
 P07 K208 · [Word table pagination 0.30.26](../../plugin-project/zx-office/docs/verification/WORD-TABLE-LAYOUT.md). Reuse stable row samples during resizing. Retest row fills, page breaks and reopening on upgrade. Independent candidate with no preload change.
 
 P07 K207 · [Word table grid commit 0.30.25](../../plugin-project/zx-office/docs/verification/WORD-TABLE-GRID.md). Measure row overhead before commit and batch the column grid. Recheck merged cells, drag, undo, save and reopen on upgrade. Independent candidate with no preload change.

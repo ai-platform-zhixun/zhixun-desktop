@@ -150,6 +150,8 @@ F304 / F305 · [P15 · 人力画像打包](portrait-pack.zh.md) · Windows 开�
 
 [P15 人力画像工作台](plugin-capabilities.zh.md)已进入 Windows RC2 综合预览。
 
+P07 K209 · [Word 长文档分页隔离 0.30.27](../../plugin-project/zx-office/docs/verification/WORD-PAGE-ISOLATION.md)。复用强制分页前的未变正文测量，升级核对前页、逐页断点与保存重开。独立候选，预装不变。
+
 P07 K208 · [Word 长表分页 0.30.26](../../plugin-project/zx-office/docs/verification/WORD-TABLE-LAYOUT.md)。复用稳定的行测量，升级核对补高、逐页断点与保存重开。独立候选，预装不变。
 
 P07 K207 · [Word 表格网格提交 0.30.25](../../plugin-project/zx-office/docs/verification/WORD-TABLE-GRID.md)。行高预量，列宽单步提交。升级核对合并关系、选区、历史与保存重开。独立候选，预装不变。
