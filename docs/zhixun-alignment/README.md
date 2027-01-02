@@ -152,6 +152,8 @@ F304 / F305 · [P15 · HR packaging](portrait-pack.md) · Windows preview covers
 
 0.30.31 · K212 H095 · Dismiss the attachment menu on selection or cancellation and verify pointer access to the composer.
 
+0.30.35 · P07 K215 H098 · Single-core Web checks cover formula caches, paragraph wrapping and worker disposal. See HOST-SUITE.md.
+
 0.30.33 · P07 K215 H098 · The three Web editors share the authorized model catalog and file area. See HOST-SUITE.md for verification.
 
 0.30.32 · P07 K213 H096 · Isolate each employee in the Web host and confirm the Java revision before reporting a save. F293 distinguishes RC2 desktop and Web archives.
