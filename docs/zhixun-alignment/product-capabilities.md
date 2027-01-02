@@ -6,6 +6,8 @@ F304 / F305 · [P15 · HR packaging](portrait-pack.md) · The root Windows pilot
 
 0.30.31 · K212 H095 · Dismiss the attachment menu on selection or cancellation and verify pointer access to the composer.
 
+0.30.33 · P07 K215 H098 · The three Web editors share the authorized model catalog and file area. See HOST-SUITE.md for verification.
+
 0.30.32 · P07 K213 H096 · Isolate each employee in the Web host and confirm the Java revision before reporting a save. F293 distinguishes RC2 desktop and Web archives.
 
 P07 K212 H095 · [Word Web output and writing 0.30.30](../../plugin-project/zx-office/docs/verification/WORD-WEB-OUTPUT.md). Check output, print, authorized sources, templates, maps and review. No preload change.
