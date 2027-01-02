@@ -162,6 +162,8 @@ P07 K215 H098 · Web 0.30.38 原包配套运行宿主提前启动 DSH，37 秒�
 
 P07 K215 H096 · 0.30.39 Web Excel 大表滚动及保存。Windows 本机单逻辑核，见 OFFICE-EXCEL-039.md。未发布。
 
+P07 K212 K215 H096 H098 · Web 0.30.41，AI 预热独立线程、旧包兼容与 Word 首次请求。参见 OFFICE-KW-041.md，未发布。
+
 P07 K210 K212 K215 · 0.30.40 Web Word 锚定正文改字和 AI 续写。参见 OFFICE-WORD-040.md。Windows 本机验证，未发布。
 
 P07 K210 K212 K215 · 0.30.39 Web Word 公文、单核性能与 AI 办公验收。浮动对象同锚段编辑受限。见 OFFICE-WORD-039.md。未发布。
