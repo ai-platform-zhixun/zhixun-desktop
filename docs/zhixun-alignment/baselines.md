@@ -1,5 +1,7 @@
 # Web 与桌面端版本基线
 
+2027-01-03 · P07 K212 K215 H096 H098 · 本机工作区桌面 1da62d9af、主站 fb22d56、release-0.0.1 c9d271c4ca7b、DSH 9c4c950c8036、官方 3c8592f5417a / 树 9b84a48b0231、Java d04b1b0、插件 5314c9f。Web 基于 de45f87，插件基于 9f6eadf，台账基于 ec17ae723，沿用 89043c29 运行宿主。备份 backup/office-wait-03044-20270103。DSH 底座和 Java 授权未改变，先登记插件包再部署主站。P07 K212 K215 H096 H098 · 0.30.44 智能生成中与原 5 秒算力提示分阶段显示。Windows Web 开发包通过，双端待验。见 OFFICE-WAIT-044.md。
+
 2027-01-03 · P07 K212 K215 H096 H098 · 本机工作区桌面 1da62d9af、主站 fb22d56、release-0.0.1 c9d271c4ca7b、DSH 9c4c950c8036、官方 3c8592f5417a / 树 9b84a48b0231、Java d04b1b0、插件 5314c9f。Web 基于 e4f83ad377，插件基于 5d578638，台账基于 204367abd，沿用 89043c29 运行宿主。备份 backup/word-speed-03043-20270103。DSH 底座和 Java 授权未改变，先登记插件包再部署主站。P07 K212 K215 H096 H098 · Web 0.30.43 并排 Word 默认收起助手，已授权的启动请求可与插件加载并行。见 OFFICE-PERF-043.md。Windows 开发候选，未发布。
 
 2027-01-02 · P07 K210 K212 K215 H096 · 本机工作区桌面 1da62d9af、主站 fb22d56、release-0.0.1 c9d271c4ca7b、DSH 9c4c950c8036、官方 3c8592f5417a / 树 9b84a48b0231、Java d04b1b0、插件 5314c9f。Web 基于 fab95ff，插件基于 e31bd8f5，台账基于 9da3eaae，沿用 89043c29 运行宿主。备份 backup/word-chat-03042-20270102。DSH 底座和 Java 授权未改变，先登记插件包再部署主站。P07 K212 K215 H096 H098 · Web 0.30.42 主聊天并排 Word，复用插件编辑器，身份和文件归原宿主。见 OFFICE-CHAT-042.md。开发候选，未发布。

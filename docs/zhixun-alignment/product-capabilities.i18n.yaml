@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/product-capabilities.md
 /zhixun-feature-index:
-  en: b224cf31532f77fb
-  zh: 79097d6ef5d3df3f
+  en: b442cd3e2af66c1a
+  zh: 6d17ad0e7c634a81
 /zhixun-feature-index/employee-access-and-chat:
   en: 4d863e6fcfe7c69b
   zh: 1fc6adc8a16cc1cd
@@ -19,7 +19,7 @@
   zh: c114461bc690d1c4
 /zhixun-feature-index/workbenches-and-plugins:
   en: b9f6a5e174dfd26f
-  zh: 0f5fd0cef496b09b
+  zh: 448c97cea7a1a73b
 /zhixun-feature-index/web-site-and-sdk:
   en: d0eb804f04938943
   zh: 7e9ef07cf2ad2dc1
