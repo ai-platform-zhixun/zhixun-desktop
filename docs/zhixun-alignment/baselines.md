@@ -1,5 +1,9 @@
 # Web 与桌面端版本基线
 
+2027-01-02 · 0.30.37 · P07 K213 K215 H096 H098 · 本机工作区桌面 1da62d9af、主站 fb22d56、release-0.0.1 c9d271c4ca7b、DSH 9c4c950c8036、官方 3c8592f5417a / 树 9b84a48b0231、Java d04b1b0、插件 5314c9f。四仓配套备份 backup/office-continuity-03037-20270102。先登记引擎与插件，再部署 Java 和运行宿主，最后部署主站。Windows 本机已验 Java 接入及旧版安装回退，0.30.36 长测中断，0.30.37 为未发布候选。
+
+2027-01-02 · 一小时复测 · P07 K215 H098 · Windows Web 单人一小时测试，0.30.35。桌面 1da62d9af7，主站 fb22d56970f8，跟踪 release-0.0.1 c9d271c4ca7b，DSH 9c4c950c8036，官方树 9b84a48b0231，Java d04b1b0c0e16。配套分支 backup/office-web-lifecycle-20270102，配套代码取 ab61e8c3、968c663c 对应工作区，复用原插件，不改桌面底座，未发布。
+
 2027-01-02 · 0.30.33 ↔ 0.30.35 · P07 K213 H096 · Windows Web 安装与权限验收。桌面 1da62d9af7，主站 fb22d56970f8，跟踪 release-0.0.1 c9d271c4ca7b，DSH 9c4c950c8036，官方树 9b84a48b0231，Java d04b1b0c0e16。配套分支 backup/office-web-lifecycle-20270102，插件复用此前双版本制品，不改桌面底座，未发布。
 
 0.30.35 · P07 K215 H098 · [单核 Web 性能](../../plugin-project/zx-office/docs/architecture/HOST-SUITE.md)。Windows 本机开发包。配套 ai-web fb22d56970f8，release-0.0.1 c9d271c4ca7b，DSH 9c4c950c8036，官方树 9b84a48b0231，沿用 0.30.33 的 Java / TS 宿主和授权协议。未更新预装、预览或生产。

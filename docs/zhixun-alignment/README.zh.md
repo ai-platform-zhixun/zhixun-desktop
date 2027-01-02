@@ -156,6 +156,10 @@ F304 / F305 · [P15 · 人力画像打包](portrait-pack.zh.md) · Windows 开�
 
 0.30.33 ↔ 0.30.35 · P07 K213 H096 · 网页安装、按人分配、升级与回退，见 dsh-runtime-host/docs/office-host.md。
 
+0.30.37 · P07 K213 K215 H096 H098 · Windows 本机已验 Java 接入及旧版安装回退，0.30.36 长测中断，0.30.37 为未发布候选。 (HOST-SUITE.md)
+
+一小时复测 · P07 K215 H098 · 授权到期与 Excel 缓存异常，见 HOST-SUITE.md。
+
 0.30.33 · P07 K215 H098 · 正式 Web 三编辑器共用模型目录与文件区。各项验收见 HOST-SUITE.md。
 
 0.30.32 · P07 K213 H096 · 正式 Web 登录后按员工隔离办公服务，Java 文件版本确认后才报告保存。F293 区分同一 RC2 的双端归档。
