@@ -160,6 +160,8 @@ P07 K213 H096 · Windows Web 单包 0.30.35 ↔ 0.30.37。本机安装、分配�
 
 P07 K215 H098 · Web 0.30.38 原包配套运行宿主提前启动 DSH，37 秒额外延迟下首次 Word 提问与保存通过。Windows 单核 62 分 10 秒，62 次写入回读、20 次咨询通过，另一次切换采样中断，见 office-host.md。未发布。 (office-host.md · office-startup.mjs)
 
+P07 K215 H096 · 0.30.39 Web Excel 大表滚动及保存。Windows 本机单逻辑核，见 OFFICE-EXCEL-039.md。未发布。
+
 P07 K213 K215 H096 · 0.30.38 Web 文件区与 Excel 保存后输入保护。Windows 本机单用户验收，未发布。 (OFFICE-WEB-USER.md)
 
 0.30.37 · P07 K213 K215 H096 H098 · Windows 本机已验 Java 接入及旧版安装回退，0.30.36 长测中断，0.30.37 为未发布候选。 (HOST-SUITE.md)
