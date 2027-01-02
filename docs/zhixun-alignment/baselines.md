@@ -1,5 +1,7 @@
 # Web 与桌面端版本基线
 
+2027-01-02 · P07 K215 H098 · 本机工作区桌面 1da62d9af、主站 fb22d56、release-0.0.1 c9d271c4ca7b、DSH 9c4c950c8036、官方 3c8592f5417a / 树 9b84a48b0231、Java d04b1b0、插件 5314c9f。配套 Java edbe3515、Web fab95ffb。插件 1b9b113d。运行宿主与台账备份 backup/office-ai-startup-03038-20270102。已安装 0.30.38 的环境仅更新 Node 运行宿主，先保存并退出编辑器，再重启该宿主。P07 K215 H098 · Web 0.30.38 原包配套运行宿主提前启动 DSH，37 秒额外延迟下首次 Word 提问与保存通过。Windows 单核 62 分 10 秒，62 次写入回读、20 次咨询通过，另一次切换采样中断，见 office-host.md。未发布。
+
 2027-01-02 · P07 K213 K215 H096 · 本机工作区桌面 1da62d9af、主站 fb22d56、release-0.0.1 c9d271c4ca7b、DSH 9c4c950c8036、官方 3c8592f5417a / 树 9b84a48b0231、Java d04b1b0、插件 5314c9f。配套 Java edbe3515、Web fab95ffb。插件与台账备份 backup/office-web-daily-03038-20270102。先安装 ZIP，再协调重启 Java 与 Node，管理员切换版本。P07 K213 K215 H096 · 0.30.38 Web 文件区与 Excel 保存后输入保护。Windows 本机单用户验收，未发布。
 
 2027-01-02 · P07 K213 H096 · 本机工作区桌面 1da62d9af、主站 fb22d56、release-0.0.1 c9d271c4ca7b、DSH 9c4c950c8036、官方 3c8592f5417a / 树 9b84a48b0231、Java d04b1b0、插件 5314c9f。配套 Java edbe3515、Web fab95ffb。插件与台账备份 backup/office-windows-kit-20270102。先安装 ZIP，再协调重启 Java 与 Node，管理员切换版本。P07 K213 H096 · Windows Web 单包 0.30.35 ↔ 0.30.37。本机安装、分配、三类文件读写、回退与重启通过，未发布。
