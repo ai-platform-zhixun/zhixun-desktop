@@ -158,6 +158,8 @@ F304 / F305 · [P15 · 人力画像打包](portrait-pack.zh.md) · Windows 开�
 
 P07 K213 H096 · Windows Web 单包 0.30.35 ↔ 0.30.37。本机安装、分配、三类文件读写、回退与重启通过，未发布。 (OFFICE-WINDOWS-INSTALL.md)
 
+P07 K213 K215 H096 · 0.30.38 Web 文件区与 Excel 保存后输入保护。Windows 本机单用户验收，未发布。 (OFFICE-WEB-USER.md)
+
 0.30.37 · P07 K213 K215 H096 H098 · Windows 本机已验 Java 接入及旧版安装回退，0.30.36 长测中断，0.30.37 为未发布候选。 (HOST-SUITE.md)
 
 一小时复测 · P07 K215 H098 · 授权到期与 Excel 缓存异常，见 HOST-SUITE.md。
