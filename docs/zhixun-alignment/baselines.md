@@ -1,5 +1,7 @@
 # Web 与桌面端版本基线
 
+2027-01-02 · 0.30.33 ↔ 0.30.35 · P07 K213 H096 · Windows Web 安装与权限验收。桌面 1da62d9af7，主站 fb22d56970f8，跟踪 release-0.0.1 c9d271c4ca7b，DSH 9c4c950c8036，官方树 9b84a48b0231，Java d04b1b0c0e16。配套分支 backup/office-web-lifecycle-20270102，插件复用此前双版本制品，不改桌面底座，未发布。
+
 0.30.35 · P07 K215 H098 · [单核 Web 性能](../../plugin-project/zx-office/docs/architecture/HOST-SUITE.md)。Windows 本机开发包。配套 ai-web fb22d56970f8，release-0.0.1 c9d271c4ca7b，DSH 9c4c950c8036，官方树 9b84a48b0231，沿用 0.30.33 的 Java / TS 宿主和授权协议。未更新预装、预览或生产。
 
 2027-01-02 · P07 K215 H098 · [正式 Web 办公接入](../../plugin-project/zx-office/docs/architecture/HOST-SUITE.md)。桌面 1da62d9af7，Web fb22d56970f8，跟踪 release-0.0.1 c9d271c4ca7b，DSH 9c4c950c8036，官方树 9b84a48b0231，Java d04b1b0c0e16，插件按工作区 0.30.33。Windows 隔离联测，未更新默认预览和生产版本。
