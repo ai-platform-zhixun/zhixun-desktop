@@ -164,6 +164,8 @@ P07 K215 H096 · 0.30.39 Web Excel scrolling and saving on large sheets. Local W
 
 P07 K212 K215 H096 H098 · Web 0.30.41, isolated DSH startup, compatibility and Word first requests. See OFFICE-KW-041.md. Unreleased.
 
+P07 K212 K215 H096 H098 · Web 0.30.42 opens Word beside regular chat. Reuse the editor and host file permissions. See OFFICE-CHAT-042.md. Development only.
+
 P07 K210 K212 K215 · Web Word 0.30.40 anchor text and typing after AI edits. See OFFICE-WORD-040.md. Local Windows verification only. Unreleased.
 
 P07 K210 K212 K215 · Web Word 0.30.39 acceptance for layout, single CPU and AI. Shared anchors restrict text editing. See OFFICE-WORD-039.md. Unreleased.
