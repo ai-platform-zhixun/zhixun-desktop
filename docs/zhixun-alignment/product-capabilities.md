@@ -20,6 +20,8 @@ P07 K212 K215 H096 H098 · Web 0.30.41, isolated DSH startup, compatibility and 
 
 P07 K212 K215 H096 H098 · Web 0.30.42 opens Word beside regular chat. Reuse the editor and host file permissions. See OFFICE-CHAT-042.md. Development only.
 
+P07 K212 K215 H096 H098 · Web 0.30.43 starts side-by-side Word with its assistant collapsed. Authorized launch can overlap plugin loading. See OFFICE-PERF-043.md. Windows development only.
+
 P07 K210 K212 K215 · Web Word 0.30.40 anchor text and typing after AI edits. See OFFICE-WORD-040.md. Local Windows verification only. Unreleased.
 
 P07 K210 K212 K215 · Web Word 0.30.39 acceptance for layout, single CPU and AI. Shared anchors restrict text editing. See OFFICE-WORD-039.md. Unreleased.
