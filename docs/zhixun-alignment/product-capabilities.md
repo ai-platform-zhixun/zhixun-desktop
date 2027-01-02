@@ -16,6 +16,8 @@ P07 K215 H098 · Web 0.30.38 with DSH warmup in the host. First Word question an
 
 P07 K215 H096 · 0.30.39 Web Excel scrolling and saving on large sheets. Local Windows test on one logical CPU. See OFFICE-EXCEL-039.md. Unreleased.
 
+P07 K210 K212 K215 · Web Word 0.30.39 acceptance for layout, single CPU and AI. Shared anchors restrict text editing. See OFFICE-WORD-039.md. Unreleased.
+
 P07 K213 K215 H096 · 0.30.38 Web file area and Excel input protection after save. Local single-user acceptance on Windows. Unreleased. (OFFICE-WEB-USER.md)
 
 0.30.37 · P07 K213 K215 H096 H098 · Java integration and earlier install and rollback verified locally on Windows. The 0.30.36 soak ended early. 0.30.37 is an unreleased candidate. (HOST-SUITE.md)
