@@ -170,6 +170,8 @@ P07 K212 K215 H096 H098 · Web 0.30.43 starts side-by-side Word with its assista
 
 P07 K212 K215 H096 H098 · 0.30.44 uses the branded wait before the existing five-second notice. Windows Web development tested, paired builds pending. See OFFICE-WAIT-044.md.
 
+P07 K212 K215 H096 H098 · 0.30.45 independent Word handoff with optional read-only quotes. Windows Web development checks only. See WORD-COWRITE-045.md.
+
 P07 K210 K212 K215 · Web Word 0.30.40 anchor text and typing after AI edits. See OFFICE-WORD-040.md. Local Windows verification only. Unreleased.
 
 P07 K210 K212 K215 · Web Word 0.30.39 acceptance for layout, single CPU and AI. Shared anchors restrict text editing. See OFFICE-WORD-039.md. Unreleased.

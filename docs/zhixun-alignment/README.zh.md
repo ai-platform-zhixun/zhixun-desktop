@@ -170,6 +170,8 @@ P07 K212 K215 H096 H098 · Web 0.30.43 并排 Word 默认收起助手，已授�
 
 P07 K212 K215 H096 H098 · 0.30.44 智能生成中与原 5 秒算力提示分阶段显示。Windows Web 开发包通过，双端待验。见 OFFICE-WAIT-044.md。
 
+P07 K212 K215 H096 H098 · 0.30.45 主聊天转独立 Word 精修。Windows Web 开发验证，双端与生产待验。见 WORD-COWRITE-045.md。
+
 P07 K210 K212 K215 · 0.30.40 Web Word 锚定正文改字和 AI 续写。参见 OFFICE-WORD-040.md。Windows 本机验证，未发布。
 
 P07 K210 K212 K215 · 0.30.39 Web Word 公文、单核性能与 AI 办公验收。浮动对象同锚段编辑受限。见 OFFICE-WORD-039.md。未发布。
