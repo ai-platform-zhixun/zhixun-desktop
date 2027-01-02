@@ -10,6 +10,8 @@ F304 / F305 · [P15 · HR packaging](portrait-pack.md) · The root Windows pilot
 
 0.30.33 ↔ 0.30.35 · P07 K213 H096 · Web installation, employee grants and rollback. See dsh-runtime-host/docs/office-host.md.
 
+P07 K213 H096 · Windows Web kit 0.30.35 ↔ 0.30.37. Local install, grants, three editors, rollback and restart passed. Unreleased. (OFFICE-WINDOWS-INSTALL.md)
+
 0.30.37 · P07 K213 K215 H096 H098 · Java integration and earlier install and rollback verified locally on Windows. The 0.30.36 soak ended early. 0.30.37 is an unreleased candidate. (HOST-SUITE.md)
 
 One-hour check · P07 K215 H098 · Access expiry and an incorrect Excel formula cache. See HOST-SUITE.md.

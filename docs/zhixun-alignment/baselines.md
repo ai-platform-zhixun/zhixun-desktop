@@ -1,5 +1,7 @@
 # Web 与桌面端版本基线
 
+2027-01-02 · P07 K213 H096 · 本机工作区桌面 1da62d9af、主站 fb22d56、release-0.0.1 c9d271c4ca7b、DSH 9c4c950c8036、官方 3c8592f5417a / 树 9b84a48b0231、Java d04b1b0、插件 5314c9f。配套 Java edbe3515、Web fab95ffb。插件与台账备份 backup/office-windows-kit-20270102。先安装 ZIP，再协调重启 Java 与 Node，管理员切换版本。P07 K213 H096 · Windows Web 单包 0.30.35 ↔ 0.30.37。本机安装、分配、三类文件读写、回退与重启通过，未发布。
+
 2027-01-02 · 0.30.37 · P07 K213 K215 H096 H098 · 本机工作区桌面 1da62d9af、主站 fb22d56、release-0.0.1 c9d271c4ca7b、DSH 9c4c950c8036、官方 3c8592f5417a / 树 9b84a48b0231、Java d04b1b0、插件 5314c9f。四仓配套备份 backup/office-continuity-03037-20270102。先登记引擎与插件，再部署 Java 和运行宿主，最后部署主站。Windows 本机已验 Java 接入及旧版安装回退，0.30.36 长测中断，0.30.37 为未发布候选。
 
 2027-01-02 · 一小时复测 · P07 K215 H098 · Windows Web 单人一小时测试，0.30.35。桌面 1da62d9af7，主站 fb22d56970f8，跟踪 release-0.0.1 c9d271c4ca7b，DSH 9c4c950c8036，官方树 9b84a48b0231，Java d04b1b0c0e16。配套分支 backup/office-web-lifecycle-20270102，配套代码取 ab61e8c3、968c663c 对应工作区，复用原插件，不改桌面底座，未发布。
